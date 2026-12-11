@@ -13,6 +13,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { downloadStaffPayrollSlipPdf } from '../../utils/downloadHelper';
 import { ExecutiveApprovalTrackerCard } from '../common/ExecutiveApprovalTrackerCard';
+import { TeacherStudentApprovalsCard } from './TeacherStudentApprovalsCard';
 
 export const TeacherHrAndApprovalsScreen: React.FC = () => {
   const {
@@ -61,15 +62,16 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
     setIsLeaveModalOpen(false);
   };
 
-  const handleDownloadMyPayslip = () => {
+  const handleDownloadMyPayslip = async () => {
     if (!myPayroll) return;
-    downloadStaffPayrollSlipPdf({
+    await downloadStaffPayrollSlipPdf({
       employeeId: myPayroll.employeeId,
       staffName: currentUser?.fullName || myPayroll.staffName,
       designation: currentUser?.designation || myPayroll.designation,
       department: myPayroll.department,
       salaryGrade: myPayroll.salaryGrade,
       monthlySalaryFormatted: myPayroll.monthlySalaryFormatted,
+      monthlySalaryNumeric: myPayroll.monthlySalaryNumeric,
       bankName: myPayroll.bankName,
       accountNumberMasked: myPayroll.accountNumberMasked,
       ifscCode: myPayroll.ifscCode,
@@ -78,7 +80,7 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
       utrNumber: myPayroll.utrNumber,
       disbursedAt: myPayroll.disbursedAt,
     });
-    showToast(`Downloaded Official Payslip PDF for ${myPayroll.monthYear}`);
+    showToast(`Downloaded Bank Salary Slip PDF for ${myPayroll.monthYear}`);
   };
 
   const isPaidToBank = myPayroll?.status === 'PAID_TO_BANK';
@@ -111,6 +113,9 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
           <span>Apply for Staff Leave</span>
         </button>
       </div>
+
+      {/* STUDENT CLASS APPROVAL REQUESTS (ROUTED TO CLASS TEACHER) */}
+      <TeacherStudentApprovalsCard />
 
       {/* STUDENT LEAVE & ABSENCE EXCUSE APPROVALS (SYNCED FROM STUDENT PORTAL) */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
@@ -298,6 +303,43 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
               </span>
               <span className="text-lg font-black text-emerald-800 mt-0.5 block">
                 {myPayroll.monthlySalaryFormatted}
+              </span>
+            </div>
+          </div>
+
+          {/* Complete Bank Remittance & Statutory Strip (Mirrored in Bank Slip PDF) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px]">
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                Beneficiary Bank &amp; Branch
+              </span>
+              <span className="font-bold text-navy block">
+                {myPayroll.bankName} • Corporate Treasury Mandate
+              </span>
+              <span className="text-slate-500 font-mono text-[10px]">
+                IFSC: {myPayroll.ifscCode} • Salary Savings A/C
+              </span>
+            </div>
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                Remitter &amp; Channel
+              </span>
+              <span className="font-bold text-navy block">
+                CASPA Bursar Treasury (HDFC •••• 9901)
+              </span>
+              <span className="text-slate-500 text-[10px]">
+                Channel: RBI NEFT / Direct Bank Credit
+              </span>
+            </div>
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                Salary Breakup Included in Slip
+              </span>
+              <span className="font-bold text-navy block">
+                Basic + HRA + Academic Allowance
+              </span>
+              <span className="text-slate-500 text-[10px]">
+                Includes EPF, Prof. Tax, TDS &amp; UTR Details
               </span>
             </div>
           </div>

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getLocalSmartResponse } from '../../services/caspaKnowledgeEngine';
+import { TeacherStudentApprovalsCard } from './TeacherStudentApprovalsCard';
 
 interface TeacherDashboardScreenProps {
   onNavigate: (tab: string) => void;
@@ -21,6 +22,7 @@ interface TeacherDashboardScreenProps {
 export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ onNavigate }) => {
   const {
     currentUser,
+    classSections,
     teacherClasses,
     teacherTasks,
     principalStaffLeaves,
@@ -40,6 +42,33 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ 
   const setSelectedDay = setActiveScheduleDay;
 
   const teacherName = currentUser?.fullName || 'Mrs. Oswald';
+  const normalizedTeacherTokens = teacherName
+    .toLowerCase()
+    .replace(/\b(mr|mrs|ms|miss|dr|prof)\.?/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 3);
+
+  const assignedClassSections = classSections.filter((cs) => {
+    const ctLower = cs.classTeacher.trim().toLowerCase();
+    const tnLower = teacherName.trim().toLowerCase();
+    if (ctLower === tnLower) return true;
+    const ctTokens = ctLower
+      .replace(/\b(mr|mrs|ms|miss|dr|prof)\.?/g, '')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((t) => t.length >= 3);
+    if (normalizedTeacherTokens.length === 0 || ctTokens.length === 0) return false;
+    return (
+      normalizedTeacherTokens[normalizedTeacherTokens.length - 1] === ctTokens[ctTokens.length - 1] &&
+      normalizedTeacherTokens.some((t) => ctTokens.includes(t))
+    );
+  });
+
+  const classTeacherLabel =
+    assignedClassSections.length > 0
+      ? assignedClassSections.map((cs) => `${cs.grade} (${cs.section})`).join(', ')
+      : 'Grade 9 (9B)';
   const myPublishedDaySlots = masterTimetable
     .filter(
       (s) =>
@@ -99,8 +128,12 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ 
             <span>Hi, {currentUser?.fullName || 'Mrs. Oswald'}</span>
             <span>👋</span>
           </h1>
-          <p className="text-xs md:text-sm text-slate-500 mt-0.5">
-            {currentUser?.designation || 'Department of Mathematics'} • Here&apos;s your teaching day at a glance.
+          <p className="text-xs md:text-sm text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span>{currentUser?.designation || 'Department of Mathematics'}</span>
+            <span>•</span>
+            <span className="font-semibold text-teal">
+              Class Teacher - {classTeacherLabel}
+            </span>
           </p>
         </div>
 
@@ -308,6 +341,9 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ 
           </div>
         </div>
       )}
+
+      {/* Live Student Class Teacher Approvals Queue (Synced from Student Dashboard) */}
+      <TeacherStudentApprovalsCard />
 
       {/* NEXT CLASS Card (Image 4) */}
       <div className="bg-white rounded-xl border-l-4 border-l-[#176B87] border-y border-r border-slate-200 p-5 shadow-xs space-y-4">

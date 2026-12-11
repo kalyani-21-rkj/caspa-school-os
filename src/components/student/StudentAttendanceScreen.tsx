@@ -18,6 +18,7 @@ export const StudentAttendanceScreen: React.FC = () => {
   const {
     currentUser,
     teacherStudents,
+    classSections,
     attendanceHeatmap,
     studentAttendanceLedger,
     activeAttendanceDate,
@@ -52,6 +53,21 @@ export const StudentAttendanceScreen: React.FC = () => {
     teacherStudents.find(
       (s) => s.fullName.toLowerCase() === activeStudentName.toLowerCase()
     ) || teacherStudents[0];
+
+  const resolvedClassTeacher =
+    classSections.find(
+      (cs) =>
+        cs.section.toLowerCase() === (activeStudentObj?.section || '9B').toLowerCase()
+    )?.classTeacher || 'Mrs. Oswald';
+
+  const sortedStudentsForSelector = teacherStudents
+    .slice()
+    .sort((a, b) => {
+      const gA = parseInt(a.grade.replace(/\D/g, ''), 10) || 0;
+      const gB = parseInt(b.grade.replace(/\D/g, ''), 10) || 0;
+      if (gA !== gB) return gA - gB;
+      return a.rollNo - b.rollNo;
+    });
 
   // Filter ledger entries for this particular student
   const studentLedgerEntries = studentAttendanceLedger.filter(
@@ -155,7 +171,7 @@ export const StudentAttendanceScreen: React.FC = () => {
             Attendance Record &amp; Leave Portal
           </h1>
           <p className="text-xs md:text-sm text-slate-500 mt-0.5">
-            {activeStudentObj?.fullName || activeStudentName} • Roll #{activeStudentObj?.rollNo || 14} • {activeStudentObj ? `${activeStudentObj.grade}${activeStudentObj.section}` : 'Grade 9B'} • Minimum requirement: 75.0%
+            {activeStudentObj?.fullName || activeStudentName} • Roll #{activeStudentObj?.rollNo || 14} • {activeStudentObj ? activeStudentObj.grade : 'Grade 9 (9B)'} • Minimum requirement: 75.0%
           </p>
         </div>
 
@@ -173,11 +189,11 @@ export const StudentAttendanceScreen: React.FC = () => {
                   setSelectedStudentForAttendanceView(e.target.value);
                   showToast(`Viewing real-time attendance for ${e.target.value}`);
                 }}
-                className="text-xs font-extrabold text-navy bg-transparent outline-none cursor-pointer pr-1 mt-0.5"
+                className="text-xs font-extrabold text-navy bg-transparent outline-none cursor-pointer pr-1 mt-0.5 max-w-[240px]"
               >
-                {teacherStudents.map((std) => (
+                {sortedStudentsForSelector.map((std) => (
                   <option key={std.id} value={std.fullName}>
-                    {std.fullName} (Roll #{std.rollNo})
+                    {std.fullName} — {std.grade} • Roll #{std.rollNo}
                   </option>
                 ))}
               </select>
@@ -612,7 +628,7 @@ export const StudentAttendanceScreen: React.FC = () => {
                     {/* Teacher Review Decision Banner */}
                     {excuse.status === 'PENDING' ? (
                       <div className="pt-1.5 border-t border-amber-200/70 flex items-center justify-between text-[10px] text-amber-800 font-semibold">
-                        <span>Sent to Class Teacher (Mrs. Oswald) for review</span>
+                        <span>Sent to Class Teacher ({resolvedClassTeacher}) for review</span>
                         <span>Awaiting Decision</span>
                       </div>
                     ) : (
@@ -626,7 +642,7 @@ export const StudentAttendanceScreen: React.FC = () => {
                         <div className="flex items-center justify-between font-bold text-[10px]">
                           <span>
                             {isApproved ? '✓ Leave Approved' : '✕ Leave Rejected'} by{' '}
-                            {excuse.reviewedBy || 'Mrs. Oswald (Class Teacher)'}
+                            {excuse.reviewedBy || `${resolvedClassTeacher} (Class Teacher)`}
                           </span>
                           {excuse.reviewedAt && (
                             <span className="opacity-75">{excuse.reviewedAt}</span>

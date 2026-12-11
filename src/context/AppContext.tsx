@@ -12,6 +12,7 @@ import {
   StudentAchievement,
   AttendanceDayRecord,
   StudentDateAttendanceEntry,
+  PublishedAttendanceBatch,
   Student,
   AttendanceRecord,
   SafetyIncident,
@@ -51,6 +52,7 @@ import {
   AdmissionLeadRecord,
   AlumniProfileRecord,
   CampusEventClubRecord,
+  StudentTeacherApprovalRequest,
 } from '../types';
 import {
   USERS,
@@ -76,6 +78,7 @@ import {
   INITIAL_PRINCIPAL_SAFEGUARDING_CASES,
   INITIAL_PRINCIPAL_EXECUTIVE_APPROVALS,
   INITIAL_PRINCIPAL_OPERATIONS_MODULES,
+  INITIAL_STUDENT_TEACHER_APPROVALS,
   db,
 } from '../services/db';
 
@@ -124,6 +127,7 @@ interface AppContextType {
   studentAchievements: StudentAchievement[];
   attendanceHeatmap: AttendanceDayRecord[];
   studentAttendanceLedger: StudentDateAttendanceEntry[];
+  publishedAttendanceBatches: PublishedAttendanceBatch[];
   activeAttendanceDate: string;
   setActiveAttendanceDate: (dateStr: string) => void;
   selectedStudentForAttendanceView: string;
@@ -152,6 +156,12 @@ interface AppContextType {
     dateStr?: string,
     periodSubject?: string
   ) => void;
+  publishGradeAttendance: (
+    gradeLabel: string,
+    entries: Array<{ studentId: string; status: 'PRESENT' | 'ABSENT' | 'LATE' }>,
+    dateStr?: string,
+    periodSubject?: string
+  ) => { batch: PublishedAttendanceBatch; updatedCount: number; studentNames: string[] };
   markAllStudentsPresent: (dateStr?: string, sectionFilter?: string, periodSubject?: string) => void;
   updateStudentGrade: (studentId: string, score: number | null, note?: string) => void;
   createTask: (title: string, type: 'HOMEWORK' | 'ASSIGNMENT', gradeSection: string, dueDate: string, description?: string) => void;
@@ -255,6 +265,24 @@ interface AppContextType {
     amount?: string;
     isEmergency?: boolean;
   }) => void;
+  studentTeacherApprovals: StudentTeacherApprovalRequest[];
+  submitStudentTeacherApprovalRequest: (data: {
+    studentName?: string;
+    gradeSection?: string;
+    gradeLabel?: string;
+    rollNo?: number;
+    targetTeacherName?: string;
+    categoryBadge: string;
+    title: string;
+    description: string;
+    attachmentOrDetail?: string;
+    isUrgent?: boolean;
+  }) => void;
+  reviewStudentTeacherApproval: (
+    requestId: string,
+    action: 'APPROVED' | 'CHANGES_REQUESTED' | 'REJECTED',
+    teacherNote?: string
+  ) => void;
   triggerEmergencyProtocol: (protocol: 'LOCKDOWN' | 'BROADCAST' | 'EVACUATE', details?: string) => void;
   sendFeeReminder: (defaulterId: string) => void;
   addStaffObservationNote: (staffId: string, noteData: { author: string; rating: number; cycle: string; notes: string; commendation?: string }) => void;
@@ -415,6 +443,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [studentAttendanceLedger, setStudentAttendanceLedger] = useState<StudentDateAttendanceEntry[]>([
     ...db.studentAttendanceLedger,
   ]);
+  const [publishedAttendanceBatches, setPublishedAttendanceBatches] = useState<PublishedAttendanceBatch[]>([
+    ...db.publishedAttendanceBatches,
+  ]);
   const [activeAttendanceDate, setActiveAttendanceDate] = useState<string>('2026-09-23');
   const [selectedStudentForAttendanceView, setSelectedStudentForAttendanceView] = useState<string>('Elena Vance');
   const [absenceExcuses, setAbsenceExcuses] = useState<AbsenceExcuseItem[]>([...db.absenceExcuses]);
@@ -545,6 +576,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [staffPayrollRecords, setStaffPayrollRecords] = useState<StaffPayrollRecord[]>([...INITIAL_STAFF_PAYROLL_RECORDS]);
   const [principalSafeguardingCases, setPrincipalSafeguardingCases] = useState<PrincipalSafeguardingCase[]>([...INITIAL_PRINCIPAL_SAFEGUARDING_CASES]);
   const [principalExecutiveApprovals, setPrincipalExecutiveApprovals] = useState<PrincipalExecutiveApproval[]>([...INITIAL_PRINCIPAL_EXECUTIVE_APPROVALS]);
+  const [studentTeacherApprovals, setStudentTeacherApprovals] = useState<StudentTeacherApprovalRequest[]>([...INITIAL_STUDENT_TEACHER_APPROVALS]);
   const [principalOperationsModules, setPrincipalOperationsModules] = useState<PrincipalOperationModule[]>([...INITIAL_PRINCIPAL_OPERATIONS_MODULES]);
   const [principalDefaulters, setPrincipalDefaulters] = useState(db.principalDefaulters);
 
@@ -717,7 +749,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Teacher Attendance (Date-Aware & Live Synced to Student Panel)
+  // Teacher Attendance (Date-Aware, Grade-Wise & Live Synced to Student + Admin Portals)
   const setStudentAttendance = (
     studentId: string,
     status: 'PRESENT' | 'ABSENT' | 'LATE',
@@ -726,15 +758,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ) => {
     const std = db.setStudentAttendance(studentId, status, dateStr, periodSubject);
     setTeacherStudents([...db.teacherStudents]);
+    setStudents([...db.students]);
     setStudentAttendanceLedger([...db.studentAttendanceLedger]);
     setAttendanceHeatmap([...db.attendanceHeatmap]);
     setAuditLogs([...db.auditLogs]);
     if (std) {
       setSelectedStudentForAttendanceView(std.fullName);
       showToast(
-        `Marked ${std.fullName} as ${status} on ${dateStr} • Synced to ${std.fullName}'s Student Panel`
+        `Marked ${std.fullName} as ${status} on ${dateStr} • Synced to ${std.fullName}'s Student & Admin Portals`
       );
     }
+  };
+
+  const publishGradeAttendance = (
+    gradeLabel: string,
+    entries: Array<{ studentId: string; status: 'PRESENT' | 'ABSENT' | 'LATE' }>,
+    dateStr: string = activeAttendanceDate,
+    periodSubject: string = 'Period 1 • Mathematics'
+  ) => {
+    const result = db.publishGradeAttendance(gradeLabel, entries, dateStr, periodSubject);
+    setTeacherStudents([...db.teacherStudents]);
+    setStudents([...db.students]);
+    setStudentAttendanceLedger([...db.studentAttendanceLedger]);
+    setPublishedAttendanceBatches([...db.publishedAttendanceBatches]);
+    setAttendanceHeatmap([...db.attendanceHeatmap]);
+    setAuditLogs([...db.auditLogs]);
+    if (result.studentNames.length > 0 && (!currentUser || currentUser.roleType !== 'STUDENT')) {
+      setSelectedStudentForAttendanceView(result.studentNames[0]);
+    }
+    showToast(
+      `Published ${gradeLabel} Attendance (${result.updatedCount} students) for ${dateStr} • Live in Student & Admin Portals`
+    );
+    return result;
   };
 
   const markAllStudentsPresent = (
@@ -744,6 +799,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ) => {
     db.markAllStudentsPresent(dateStr, sectionFilter, periodSubject);
     setTeacherStudents([...db.teacherStudents]);
+    setStudents([...db.students]);
     setStudentAttendanceLedger([...db.studentAttendanceLedger]);
     setAttendanceHeatmap([...db.attendanceHeatmap]);
     setAuditLogs([...db.auditLogs]);
@@ -1057,6 +1113,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPrincipalExecutiveApprovals([...db.principalExecutiveApprovals]);
     setAuditLogs([...db.auditLogs]);
     showToast(`Submitted "${created.title}" to Principal Executive Approvals queue`);
+  };
+
+  const submitStudentTeacherApprovalRequest = (data: {
+    studentName?: string;
+    gradeSection?: string;
+    gradeLabel?: string;
+    rollNo?: number;
+    targetTeacherName?: string;
+    categoryBadge: string;
+    title: string;
+    description: string;
+    attachmentOrDetail?: string;
+    isUrgent?: boolean;
+  }) => {
+    const created = db.submitStudentTeacherApprovalRequest(data);
+    setStudentTeacherApprovals([...db.studentTeacherApprovals]);
+    setAuditLogs([...db.auditLogs]);
+    showToast(`Sent "${created.title}" to Class Teacher ${created.targetTeacherName} (${created.gradeLabel})`);
+  };
+
+  const reviewStudentTeacherApproval = (
+    requestId: string,
+    action: 'APPROVED' | 'CHANGES_REQUESTED' | 'REJECTED',
+    teacherNote?: string
+  ) => {
+    const res = db.reviewStudentTeacherApproval(requestId, action, teacherNote);
+    if (res) {
+      setStudentTeacherApprovals([...db.studentTeacherApprovals]);
+      setAuditLogs([...db.auditLogs]);
+      showToast(`Class Teacher decision (${action.replace('_', ' ')}) synced to ${res.studentName}'s dashboard`);
+    }
   };
 
   const triggerEmergencyProtocol = (protocol: 'LOCKDOWN' | 'BROADCAST' | 'EVACUATE', details?: string) => {
@@ -1900,6 +1987,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         studentAchievements,
         attendanceHeatmap,
         studentAttendanceLedger,
+        publishedAttendanceBatches,
         activeAttendanceDate,
         setActiveAttendanceDate,
         selectedStudentForAttendanceView,
@@ -1913,6 +2001,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         teacherTasks,
         parentMessages,
         setStudentAttendance,
+        publishGradeAttendance,
         markAllStudentsPresent,
         updateStudentGrade,
         createTask,
@@ -1972,6 +2061,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateSafeguardingCaseStep,
         processExecutiveApprovalAction,
         submitExecutiveApprovalRequest,
+        studentTeacherApprovals,
+        submitStudentTeacherApprovalRequest,
+        reviewStudentTeacherApproval,
         triggerEmergencyProtocol,
         sendFeeReminder,
         addStaffObservationNote,

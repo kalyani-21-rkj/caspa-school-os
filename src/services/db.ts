@@ -10,6 +10,7 @@ import {
   StudentAchievement,
   AttendanceDayRecord,
   StudentDateAttendanceEntry,
+  PublishedAttendanceBatch,
   Student,
   AttendanceRecord,
   SafetyIncident,
@@ -50,6 +51,7 @@ import {
   AdmissionLeadRecord,
   AlumniProfileRecord,
   CampusEventClubRecord,
+  StudentTeacherApprovalRequest,
 } from '../types';
 
 export const USERS: Record<string, UserProfile> = {
@@ -408,6 +410,10 @@ export const INITIAL_STUDENT_ACHIEVEMENTS: StudentAchievement[] = [
     ranking: '1st Place National • 500+ Competitors',
     isFeatured: true,
     awardYear: '2025-2026',
+    certificateId: 'CASPA-HON-2025-1041',
+    teacherName: 'Dr. Katherine Wells',
+    teacherDesignation: 'Debate & Literature Mentor',
+    issuedDate: 'Aug 24, 2025',
   },
   {
     id: 'ach-2',
@@ -416,6 +422,10 @@ export const INITIAL_STUDENT_ACHIEVEMENTS: StudentAchievement[] = [
     category: 'Academic',
     ranking: '1st Place',
     awardYear: '2025-2026',
+    certificateId: 'CASPA-HON-2025-1182',
+    teacherName: 'Dr. Alistair Ross',
+    teacherDesignation: 'Head of Physics & STEM Fair',
+    issuedDate: 'Oct 12, 2025',
   },
   {
     id: 'ach-3',
@@ -424,6 +434,10 @@ export const INITIAL_STUDENT_ACHIEVEMENTS: StudentAchievement[] = [
     category: 'Sports',
     ranking: 'Winner',
     awardYear: '2025-2026',
+    certificateId: 'CASPA-HON-2025-1209',
+    teacherName: 'Mr. Marcus Vance',
+    teacherDesignation: 'Athletics & Physical Ed. Coach',
+    issuedDate: 'Nov 03, 2025',
   },
   {
     id: 'ach-4',
@@ -432,6 +446,10 @@ export const INITIAL_STUDENT_ACHIEVEMENTS: StudentAchievement[] = [
     category: 'Academic',
     ranking: 'Distinction',
     awardYear: '2025-2026',
+    certificateId: 'CASPA-HON-2025-1350',
+    teacherName: 'Mrs. Eleanor Oswald',
+    teacherDesignation: 'Class Teacher • Grade 9B',
+    issuedDate: 'Dec 15, 2025',
   },
   {
     id: 'ach-5',
@@ -440,6 +458,10 @@ export const INITIAL_STUDENT_ACHIEVEMENTS: StudentAchievement[] = [
     category: 'Cultural',
     ranking: 'Finalist',
     awardYear: '2025-2026',
+    certificateId: 'CASPA-HON-2025-1418',
+    teacherName: 'Mr. Charles Davis',
+    teacherDesignation: 'Performing Arts & Humanities',
+    issuedDate: 'Mar 19, 2025',
   },
   {
     id: 'ach-6',
@@ -448,6 +470,10 @@ export const INITIAL_STUDENT_ACHIEVEMENTS: StudentAchievement[] = [
     category: 'Clubs',
     ranking: '2nd Place',
     awardYear: '2024-2025',
+    certificateId: 'CASPA-HON-2024-0944',
+    teacherName: 'Mr. David Morales',
+    teacherDesignation: 'Robotics & Coding Club Advisor',
+    issuedDate: 'Jan 28, 2025',
   },
   {
     id: 'ach-7',
@@ -456,6 +482,10 @@ export const INITIAL_STUDENT_ACHIEVEMENTS: StudentAchievement[] = [
     category: 'Sports',
     ranking: 'Champion',
     awardYear: '2024-2025',
+    certificateId: 'CASPA-HON-2024-0877',
+    teacherName: 'Mr. Marcus Vance',
+    teacherDesignation: 'Sports & Varsity Coach',
+    issuedDate: 'Nov 14, 2024',
   },
 ];
 
@@ -551,12 +581,12 @@ export const INITIAL_TEACHER_CLASSES: TeacherClass[] = [
   },
 ];
 
-export const INITIAL_TEACHER_STUDENTS: TeacherStudent[] = [
-  {
+const BASE_TEACHER_STUDENTS_BY_NAME: Record<string, TeacherStudent> = {
+  'aria montgomery': {
     id: 'ts-1',
     rollNo: 1,
     fullName: 'Aria Montgomery',
-    grade: 'Grade 9B',
+    grade: 'Grade 9 (9B)',
     section: '9B',
     attendanceStatus: 'LATE',
     unitTestScore: 98,
@@ -565,11 +595,11 @@ export const INITIAL_TEACHER_STUDENTS: TeacherStudent[] = [
     parentName: 'Mrs. Ella Montgomery',
     parentPhone: '+1 (555) 392-1084',
   },
-  {
+  'marcus brody': {
     id: 'ts-2',
     rollNo: 3,
     fullName: 'Marcus Brody',
-    grade: 'Grade 9B',
+    grade: 'Grade 9 (9B)',
     section: '9B',
     attendanceStatus: 'ABSENT',
     unitTestScore: null,
@@ -582,11 +612,11 @@ export const INITIAL_TEACHER_STUDENTS: TeacherStudent[] = [
     parentName: 'Mr. David Brody',
     parentPhone: '+1 (555) 849-2041',
   },
-  {
+  'chloe adams': {
     id: 'ts-3',
     rollNo: 4,
     fullName: 'Chloe Adams',
-    grade: 'Grade 9B',
+    grade: 'Grade 9 (9B)',
     section: '9B',
     attendanceStatus: 'PRESENT',
     unitTestScore: 85,
@@ -595,12 +625,12 @@ export const INITIAL_TEACHER_STUDENTS: TeacherStudent[] = [
     parentName: 'Mr. Arthur Adams',
     parentPhone: '+1 (555) 203-9912',
   },
-  {
+  'devon patel': {
     id: 'ts-4',
     rollNo: 8,
     fullName: 'Devon Patel',
-    grade: 'Grade 9B',
-    section: '9B',
+    grade: 'Grade 10 (10A)',
+    section: '10A',
     attendanceStatus: 'PRESENT',
     unitTestScore: 78,
     maxScore: 100,
@@ -610,11 +640,11 @@ export const INITIAL_TEACHER_STUDENTS: TeacherStudent[] = [
     parentName: 'Mr. Rajesh Patel',
     parentPhone: '+1 (555) 771-3048',
   },
-  {
+  'elena vance': {
     id: 'ts-5',
     rollNo: 14,
     fullName: 'Elena Vance',
-    grade: 'Grade 9B',
+    grade: 'Grade 9 (9B)',
     section: '9B',
     attendanceStatus: 'PRESENT',
     unitTestScore: 92,
@@ -623,11 +653,11 @@ export const INITIAL_TEACHER_STUDENTS: TeacherStudent[] = [
     parentName: 'Mrs. Sarah Vance',
     parentPhone: '+1 (555) 489-1120',
   },
-  {
+  'liam hemsworth': {
     id: 'ts-6',
     rollNo: 19,
     fullName: 'Liam Hemsworth',
-    grade: 'Grade 9B',
+    grade: 'Grade 9 (9B)',
     section: '9B',
     attendanceStatus: 'PRESENT',
     unitTestScore: 64,
@@ -636,11 +666,11 @@ export const INITIAL_TEACHER_STUDENTS: TeacherStudent[] = [
     parentName: 'Mr. Luke Hemsworth',
     parentPhone: '+1 (555) 670-3849',
   },
-  {
+  'sophia chen': {
     id: 'ts-7',
     rollNo: 27,
     fullName: 'Sophia Chen',
-    grade: 'Grade 9B',
+    grade: 'Grade 9 (9B)',
     section: '9B',
     attendanceStatus: 'PRESENT',
     unitTestScore: null,
@@ -651,7 +681,7 @@ export const INITIAL_TEACHER_STUDENTS: TeacherStudent[] = [
     parentName: 'Dr. Katherine Chen',
     parentPhone: '+1 (555) 902-4412',
   },
-];
+};
 
 export const INITIAL_TEACHER_TASKS: TeacherTask[] = [
   {
@@ -749,18 +779,347 @@ export const INITIAL_PARENT_MESSAGES: ParentMessage[] = [
 // ================= ADMIN & ENTERPRISE SPECIFIC SEEDS =================
 
 export const INITIAL_ADMIN_STUDENTS: Student[] = [
+  // ================= GRADE 5 (5 Students) =================
   {
-    id: 'std-001',
-    admissionNo: 'CASPA-2026-0891',
-    fullName: 'Elena Vance',
+    id: 'std-501',
+    admissionNo: 'CASPA-2026-5001',
+    fullName: 'Riaan Kulkarni',
+    grade: 'Grade 5',
+    section: '5A',
+    rollNo: 1,
+    gender: 'MALE',
+    parentName: 'Mr. Vikram Kulkarni',
+    parentPhone: '+1 (555) 510-1001',
+    parentEmail: 'vikram.k@parent.caspa.org',
+    attendancePercentage: 95.2,
+    feeOutstanding: 0,
+    busRoute: 'Route 02',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-502',
+    admissionNo: 'CASPA-2026-5002',
+    fullName: 'Myra Kapoor',
+    grade: 'Grade 5',
+    section: '5A',
+    rollNo: 2,
+    gender: 'FEMALE',
+    parentName: 'Mrs. Neha Kapoor',
+    parentPhone: '+1 (555) 510-1002',
+    parentEmail: 'neha.kapoor@parent.caspa.org',
+    attendancePercentage: 97.4,
+    feeOutstanding: 0,
+    busRoute: 'Route 04',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-503',
+    admissionNo: 'CASPA-2026-5003',
+    fullName: 'Oliver Bennett',
+    grade: 'Grade 5',
+    section: '5A',
+    rollNo: 3,
+    gender: 'MALE',
+    parentName: 'Dr. Thomas Bennett',
+    parentPhone: '+1 (555) 510-1003',
+    parentEmail: 't.bennett@parent.caspa.org',
+    attendancePercentage: 91.5,
+    feeOutstanding: 350,
+    busRoute: 'Route 08',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-504',
+    admissionNo: 'CASPA-2026-5004',
+    fullName: 'Zara Siddiqui',
+    grade: 'Grade 5',
+    section: '5B',
+    rollNo: 4,
+    gender: 'FEMALE',
+    parentName: 'Mrs. Sana Siddiqui',
+    parentPhone: '+1 (555) 510-1004',
+    parentEmail: 'sana.s@parent.caspa.org',
+    attendancePercentage: 94.0,
+    feeOutstanding: 0,
+    busRoute: 'Route 12',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-505',
+    admissionNo: 'CASPA-2026-5005',
+    fullName: 'Leo Fernandez',
+    grade: 'Grade 5',
+    section: '5B',
+    rollNo: 5,
+    gender: 'MALE',
+    parentName: 'Mr. Carlos Fernandez',
+    parentPhone: '+1 (555) 510-1005',
+    parentEmail: 'c.fernandez@parent.caspa.org',
+    attendancePercentage: 89.6,
+    feeOutstanding: 0,
+    busRoute: 'Route 09',
+    status: 'ACTIVE',
+  },
+
+  // ================= GRADE 6 (5 Students) =================
+  {
+    id: 'std-601',
+    admissionNo: 'CASPA-2026-6001',
+    fullName: 'Advait Joshi',
+    grade: 'Grade 6',
+    section: '6A',
+    rollNo: 1,
+    gender: 'MALE',
+    parentName: 'Mr. Sanjay Joshi',
+    parentPhone: '+1 (555) 610-2001',
+    parentEmail: 'sanjay.joshi@parent.caspa.org',
+    attendancePercentage: 96.0,
+    feeOutstanding: 0,
+    busRoute: 'Route 04',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-602',
+    admissionNo: 'CASPA-2026-6002',
+    fullName: 'Clara Park',
+    grade: 'Grade 6',
+    section: '6A',
+    rollNo: 2,
+    gender: 'FEMALE',
+    parentName: 'Mrs. Grace Park',
+    parentPhone: '+1 (555) 610-2002',
+    parentEmail: 'grace.park@parent.caspa.org',
+    attendancePercentage: 98.1,
+    feeOutstanding: 0,
+    busRoute: 'Route 12',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-603',
+    admissionNo: 'CASPA-2026-6003',
+    fullName: 'Noah Mitchell',
+    grade: 'Grade 6',
+    section: '6A',
+    rollNo: 3,
+    gender: 'MALE',
+    parentName: 'Mr. Henry Mitchell',
+    parentPhone: '+1 (555) 610-2003',
+    parentEmail: 'h.mitchell@parent.caspa.org',
+    attendancePercentage: 88.4,
+    feeOutstanding: 500,
+    busRoute: 'Route 07',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-604',
+    admissionNo: 'CASPA-2026-6004',
+    fullName: 'Sia Deshmukh',
+    grade: 'Grade 6',
+    section: '6B',
+    rollNo: 4,
+    gender: 'FEMALE',
+    parentName: 'Dr. Kavita Deshmukh',
+    parentPhone: '+1 (555) 610-2004',
+    parentEmail: 'k.deshmukh@parent.caspa.org',
+    attendancePercentage: 93.8,
+    feeOutstanding: 0,
+    busRoute: 'Route 02',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-605',
+    admissionNo: 'CASPA-2026-6005',
+    fullName: 'Caleb Foster',
+    grade: 'Grade 6',
+    section: '6B',
+    rollNo: 5,
+    gender: 'MALE',
+    parentName: 'Mrs. Laura Foster',
+    parentPhone: '+1 (555) 610-2005',
+    parentEmail: 'laura.foster@parent.caspa.org',
+    attendancePercentage: 91.2,
+    feeOutstanding: 0,
+    busRoute: 'Route 08',
+    status: 'ACTIVE',
+  },
+
+  // ================= GRADE 7 (5 Students) =================
+  {
+    id: 'std-701',
+    admissionNo: 'CASPA-2026-7001',
+    fullName: 'Ira Chatterjee',
+    grade: 'Grade 7',
+    section: '7A',
+    rollNo: 1,
+    gender: 'FEMALE',
+    parentName: 'Mr. Arnab Chatterjee',
+    parentPhone: '+1 (555) 710-3001',
+    parentEmail: 'arnab.c@parent.caspa.org',
+    attendancePercentage: 96.5,
+    feeOutstanding: 0,
+    busRoute: 'Route 12',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-702',
+    admissionNo: 'CASPA-2026-7002',
+    fullName: 'Lucas Meyer',
+    grade: 'Grade 7',
+    section: '7A',
+    rollNo: 2,
+    gender: 'MALE',
+    parentName: 'Mrs. Claudia Meyer',
+    parentPhone: '+1 (555) 710-3002',
+    parentEmail: 'c.meyer@parent.caspa.org',
+    attendancePercentage: 92.3,
+    feeOutstanding: 0,
+    busRoute: 'Route 04',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-703',
+    admissionNo: 'CASPA-2026-7003',
+    fullName: 'Hannah Brooks',
+    grade: 'Grade 7',
+    section: '7A',
+    rollNo: 3,
+    gender: 'FEMALE',
+    parentName: 'Mr. Nathan Brooks',
+    parentPhone: '+1 (555) 710-3003',
+    parentEmail: 'n.brooks@parent.caspa.org',
+    attendancePercentage: 94.7,
+    feeOutstanding: 400,
+    busRoute: 'Route 09',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-704',
+    admissionNo: 'CASPA-2026-7004',
+    fullName: 'Vivaan Malhotra',
+    grade: 'Grade 7',
+    section: '7B',
+    rollNo: 4,
+    gender: 'MALE',
+    parentName: 'Mrs. Pooja Malhotra',
+    parentPhone: '+1 (555) 710-3004',
+    parentEmail: 'pooja.m@parent.caspa.org',
+    attendancePercentage: 90.5,
+    feeOutstanding: 0,
+    busRoute: 'Route 07',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-705',
+    admissionNo: 'CASPA-2026-7005',
+    fullName: 'Nora Gallagher',
+    grade: 'Grade 7',
+    section: '7B',
+    rollNo: 5,
+    gender: 'FEMALE',
+    parentName: 'Dr. Sean Gallagher',
+    parentPhone: '+1 (555) 710-3005',
+    parentEmail: 's.gallagher@parent.caspa.org',
+    attendancePercentage: 97.0,
+    feeOutstanding: 0,
+    busRoute: 'Self',
+    status: 'ACTIVE',
+  },
+
+  // ================= GRADE 8 (5 Students) =================
+  {
+    id: 'std-801',
+    admissionNo: 'CASPA-2026-8001',
+    fullName: 'Aisha Khan',
+    grade: 'Grade 8',
+    section: '8A',
+    rollNo: 1,
+    gender: 'FEMALE',
+    parentName: 'Mr. Imran Khan',
+    parentPhone: '+1 (555) 810-4001',
+    parentEmail: 'imran.khan@parent.caspa.org',
+    attendancePercentage: 95.8,
+    feeOutstanding: 0,
+    busRoute: 'Route 02',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-802',
+    admissionNo: 'CASPA-2026-8002',
+    fullName: 'Ethan Reynolds',
+    grade: 'Grade 8',
+    section: '8A',
+    rollNo: 2,
+    gender: 'MALE',
+    parentName: 'Mrs. Claire Reynolds',
+    parentPhone: '+1 (555) 810-4002',
+    parentEmail: 'claire.r@parent.caspa.org',
+    attendancePercentage: 91.0,
+    feeOutstanding: 0,
+    busRoute: 'Route 08',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-803',
+    admissionNo: 'CASPA-2026-8003',
+    fullName: 'Meera Nair',
+    grade: 'Grade 8',
+    section: '8B',
+    rollNo: 5,
+    gender: 'FEMALE',
+    parentName: 'Dr. Suresh Nair',
+    parentPhone: '+1 (555) 810-4003',
+    parentEmail: 'suresh.nair@parent.caspa.org',
+    attendancePercentage: 97.6,
+    feeOutstanding: 0,
+    busRoute: 'Route 12',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-804',
+    admissionNo: 'CASPA-2026-8004',
+    fullName: 'Owen Gallagher',
+    grade: 'Grade 8',
+    section: '8A',
+    rollNo: 8,
+    gender: 'MALE',
+    parentName: 'Mrs. Rachel Gallagher',
+    parentPhone: '+1 (555) 810-4004',
+    parentEmail: 'rachel.g@parent.caspa.org',
+    attendancePercentage: 87.5,
+    feeOutstanding: 600,
+    busRoute: 'Route 04',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-011',
+    admissionNo: 'CASPA-2026-0988',
+    fullName: 'Tariq Al-Mansoor',
+    grade: 'Grade 8',
+    section: '8B',
+    rollNo: 22,
+    gender: 'MALE',
+    parentName: 'Mrs. Fatima Al-Mansoor',
+    parentPhone: '+1 (555) 912-4433',
+    parentEmail: 'fatima.m@globaltrade.ae',
+    attendancePercentage: 93.4,
+    feeOutstanding: 450,
+    busRoute: 'Route 07',
+    status: 'ACTIVE',
+  },
+
+  // ================= GRADE 9 (8 Students) =================
+  {
+    id: 'std-005',
+    admissionNo: 'CASPA-2026-0923',
+    fullName: 'Aria Montgomery',
     grade: 'Grade 9',
     section: '9B',
-    rollNo: 14,
+    rollNo: 1,
     gender: 'FEMALE',
-    parentName: 'Mrs. Sarah Vance',
-    parentPhone: '+1 (555) 489-1120',
-    parentEmail: 'sarah.vance@parent.caspa.org',
-    attendancePercentage: 96.2,
+    parentName: 'Mrs. Ella Montgomery',
+    parentPhone: '+1 (555) 392-1084',
+    parentEmail: 'ella.m@designstudio.com',
+    attendancePercentage: 98.4,
     feeOutstanding: 0,
     busRoute: 'Route 12',
     status: 'ACTIVE',
@@ -782,54 +1141,6 @@ export const INITIAL_ADMIN_STUDENTS: Student[] = [
     status: 'ACTIVE',
   },
   {
-    id: 'std-003',
-    admissionNo: 'CASPA-2026-0118',
-    fullName: 'Sophia Chen',
-    grade: 'Grade 9',
-    section: '9B',
-    rollNo: 27,
-    gender: 'FEMALE',
-    parentName: 'Dr. Katherine Chen',
-    parentPhone: '+1 (555) 902-4412',
-    parentEmail: 'kchen@generalhospital.org',
-    attendancePercentage: 68.0,
-    feeOutstanding: 0,
-    busRoute: 'Route 12',
-    status: 'ACTIVE',
-  },
-  {
-    id: 'std-004',
-    admissionNo: 'CASPA-2026-0774',
-    fullName: 'Devon Patel',
-    grade: 'Grade 10',
-    section: '10A',
-    rollNo: 8,
-    gender: 'MALE',
-    parentName: 'Mr. Rajesh Patel',
-    parentPhone: '+1 (555) 771-3048',
-    parentEmail: 'r.patel@techcorp.io',
-    attendancePercentage: 91.8,
-    feeOutstanding: 1200,
-    busRoute: 'Route 08',
-    status: 'ACTIVE',
-  },
-  {
-    id: 'std-005',
-    admissionNo: 'CASPA-2026-0923',
-    fullName: 'Aria Montgomery',
-    grade: 'Grade 9',
-    section: '9B',
-    rollNo: 1,
-    gender: 'FEMALE',
-    parentName: 'Mrs. Ella Montgomery',
-    parentPhone: '+1 (555) 392-1084',
-    parentEmail: 'ella.m@designstudio.com',
-    attendancePercentage: 98.4,
-    feeOutstanding: 0,
-    busRoute: 'Route 12',
-    status: 'ACTIVE',
-  },
-  {
     id: 'std-006',
     admissionNo: 'CASPA-2026-0331',
     fullName: 'Chloe Adams',
@@ -843,6 +1154,54 @@ export const INITIAL_ADMIN_STUDENTS: Student[] = [
     attendancePercentage: 94.6,
     feeOutstanding: 0,
     busRoute: 'Route 02',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-901',
+    admissionNo: 'CASPA-2026-9001',
+    fullName: 'Ishaan Verma',
+    grade: 'Grade 9',
+    section: '9A',
+    rollNo: 7,
+    gender: 'MALE',
+    parentName: 'Mr. Vivek Verma',
+    parentPhone: '+1 (555) 910-5001',
+    parentEmail: 'vivek.verma@parent.caspa.org',
+    attendancePercentage: 93.2,
+    feeOutstanding: 0,
+    busRoute: 'Route 08',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-902',
+    admissionNo: 'CASPA-2026-9002',
+    fullName: 'Ruby Sinclair',
+    grade: 'Grade 9',
+    section: '9A',
+    rollNo: 11,
+    gender: 'FEMALE',
+    parentName: 'Mrs. Tessa Sinclair',
+    parentPhone: '+1 (555) 910-5002',
+    parentEmail: 'tessa.sinclair@parent.caspa.org',
+    attendancePercentage: 95.0,
+    feeOutstanding: 0,
+    busRoute: 'Route 09',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-001',
+    admissionNo: 'CASPA-2026-0891',
+    fullName: 'Elena Vance',
+    grade: 'Grade 9',
+    section: '9B',
+    rollNo: 14,
+    gender: 'FEMALE',
+    parentName: 'Mrs. Sarah Vance',
+    parentPhone: '+1 (555) 489-1120',
+    parentEmail: 'sarah.vance@parent.caspa.org',
+    attendancePercentage: 96.2,
+    feeOutstanding: 0,
+    busRoute: 'Route 12',
     status: 'ACTIVE',
   },
   {
@@ -862,6 +1221,40 @@ export const INITIAL_ADMIN_STUDENTS: Student[] = [
     status: 'ACTIVE',
   },
   {
+    id: 'std-003',
+    admissionNo: 'CASPA-2026-0118',
+    fullName: 'Sophia Chen',
+    grade: 'Grade 9',
+    section: '9B',
+    rollNo: 27,
+    gender: 'FEMALE',
+    parentName: 'Dr. Katherine Chen',
+    parentPhone: '+1 (555) 902-4412',
+    parentEmail: 'kchen@generalhospital.org',
+    attendancePercentage: 68.0,
+    feeOutstanding: 0,
+    busRoute: 'Route 12',
+    status: 'ACTIVE',
+  },
+
+  // ================= GRADE 10 (5 Students) =================
+  {
+    id: 'std-004',
+    admissionNo: 'CASPA-2026-0774',
+    fullName: 'Devon Patel',
+    grade: 'Grade 10',
+    section: '10A',
+    rollNo: 8,
+    gender: 'MALE',
+    parentName: 'Mr. Rajesh Patel',
+    parentPhone: '+1 (555) 771-3048',
+    parentEmail: 'r.patel@techcorp.io',
+    attendancePercentage: 91.8,
+    feeOutstanding: 1200,
+    busRoute: 'Route 08',
+    status: 'ACTIVE',
+  },
+  {
     id: 'std-008',
     admissionNo: 'CASPA-2026-0542',
     fullName: 'Zoe Saldana',
@@ -875,52 +1268,6 @@ export const INITIAL_ADMIN_STUDENTS: Student[] = [
     attendancePercentage: 97.1,
     feeOutstanding: 0,
     busRoute: 'Route 04',
-    status: 'ACTIVE',
-  },
-  {
-    id: 'std-009',
-    admissionNo: 'CASPA-2026-0219',
-    fullName: 'Julian Thorne',
-    grade: 'Grade 11',
-    section: '11 AP',
-    rollNo: 5,
-    gender: 'MALE',
-    parentName: 'Dr. Gregory Thorne',
-    parentPhone: '+1 (555) 882-7102',
-    parentEmail: 'gthorne@university.edu',
-    attendancePercentage: 99.0,
-    feeOutstanding: 0,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'std-010',
-    admissionNo: 'CASPA-2026-0155',
-    fullName: 'Maya Lin',
-    grade: 'Grade 12',
-    section: '12A',
-    rollNo: 2,
-    gender: 'FEMALE',
-    parentName: 'Mr. Kenzo Lin',
-    parentPhone: '+1 (555) 541-6677',
-    parentEmail: 'kenzo.lin@archfirm.com',
-    attendancePercentage: 95.8,
-    feeOutstanding: 0,
-    status: 'ACTIVE',
-  },
-  {
-    id: 'std-011',
-    admissionNo: 'CASPA-2026-0988',
-    fullName: 'Tariq Al-Mansoor',
-    grade: 'Grade 8',
-    section: '8B',
-    rollNo: 22,
-    gender: 'MALE',
-    parentName: 'Mrs. Fatima Al-Mansoor',
-    parentPhone: '+1 (555) 912-4433',
-    parentEmail: 'fatima.m@globaltrade.ae',
-    attendancePercentage: 93.4,
-    feeOutstanding: 450,
-    busRoute: 'Route 07',
     status: 'ACTIVE',
   },
   {
@@ -939,7 +1286,236 @@ export const INITIAL_ADMIN_STUDENTS: Student[] = [
     busRoute: 'Route 12',
     status: 'ACTIVE',
   },
+  {
+    id: 'std-1001',
+    admissionNo: 'CASPA-2026-1001',
+    fullName: 'Daniel Okafor',
+    grade: 'Grade 10',
+    section: '10B',
+    rollNo: 18,
+    gender: 'MALE',
+    parentName: 'Dr. Samuel Okafor',
+    parentPhone: '+1 (555) 101-6001',
+    parentEmail: 's.okafor@parent.caspa.org',
+    attendancePercentage: 94.1,
+    feeOutstanding: 0,
+    busRoute: 'Route 07',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-1002',
+    admissionNo: 'CASPA-2026-1002',
+    fullName: 'Kiara Bansal',
+    grade: 'Grade 10',
+    section: '10A',
+    rollNo: 21,
+    gender: 'FEMALE',
+    parentName: 'Mrs. Meenakshi Bansal',
+    parentPhone: '+1 (555) 101-6002',
+    parentEmail: 'm.bansal@parent.caspa.org',
+    attendancePercentage: 95.4,
+    feeOutstanding: 300,
+    busRoute: 'Route 02',
+    status: 'ACTIVE',
+  },
+
+  // ================= GRADE 11 (5 Students) =================
+  {
+    id: 'std-009',
+    admissionNo: 'CASPA-2026-0219',
+    fullName: 'Julian Thorne',
+    grade: 'Grade 11',
+    section: '11 AP',
+    rollNo: 5,
+    gender: 'MALE',
+    parentName: 'Dr. Gregory Thorne',
+    parentPhone: '+1 (555) 882-7102',
+    parentEmail: 'gthorne@university.edu',
+    attendancePercentage: 99.0,
+    feeOutstanding: 0,
+    busRoute: 'Self',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-1101',
+    admissionNo: 'CASPA-2026-1101',
+    fullName: 'Diya Sengupta',
+    grade: 'Grade 11',
+    section: '11 AP',
+    rollNo: 7,
+    gender: 'FEMALE',
+    parentName: 'Mr. Subhash Sengupta',
+    parentPhone: '+1 (555) 111-7001',
+    parentEmail: 's.sengupta@parent.caspa.org',
+    attendancePercentage: 96.4,
+    feeOutstanding: 0,
+    busRoute: 'Route 12',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-1102',
+    admissionNo: 'CASPA-2026-1102',
+    fullName: 'Mateo Alvarez',
+    grade: 'Grade 11',
+    section: '11 AP',
+    rollNo: 9,
+    gender: 'MALE',
+    parentName: 'Mrs. Sofia Alvarez',
+    parentPhone: '+1 (555) 111-7002',
+    parentEmail: 'sofia.alvarez@parent.caspa.org',
+    attendancePercentage: 92.8,
+    feeOutstanding: 750,
+    busRoute: 'Route 04',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-1103',
+    admissionNo: 'CASPA-2026-1103',
+    fullName: 'Freya Lindqvist',
+    grade: 'Grade 11',
+    section: '11A',
+    rollNo: 12,
+    gender: 'FEMALE',
+    parentName: 'Mr. Henrik Lindqvist',
+    parentPhone: '+1 (555) 111-7003',
+    parentEmail: 'h.lindqvist@parent.caspa.org',
+    attendancePercentage: 95.2,
+    feeOutstanding: 0,
+    busRoute: 'Route 08',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-1104',
+    admissionNo: 'CASPA-2026-1104',
+    fullName: 'Kabir Khanna',
+    grade: 'Grade 11',
+    section: '11A',
+    rollNo: 16,
+    gender: 'MALE',
+    parentName: 'Dr. Rohit Khanna',
+    parentPhone: '+1 (555) 111-7004',
+    parentEmail: 'rohit.khanna@parent.caspa.org',
+    attendancePercentage: 90.6,
+    feeOutstanding: 0,
+    busRoute: 'Route 09',
+    status: 'ACTIVE',
+  },
+
+  // ================= GRADE 12 (5 Students) =================
+  {
+    id: 'std-010',
+    admissionNo: 'CASPA-2026-0155',
+    fullName: 'Maya Lin',
+    grade: 'Grade 12',
+    section: '12A',
+    rollNo: 2,
+    gender: 'FEMALE',
+    parentName: 'Mr. Kenzo Lin',
+    parentPhone: '+1 (555) 541-6677',
+    parentEmail: 'kenzo.lin@archfirm.com',
+    attendancePercentage: 95.8,
+    feeOutstanding: 0,
+    busRoute: 'Self',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-1201',
+    admissionNo: 'CASPA-2026-1201',
+    fullName: 'Siddharth Rao',
+    grade: 'Grade 12',
+    section: '12A',
+    rollNo: 4,
+    gender: 'MALE',
+    parentName: 'Mrs. Vasudha Rao',
+    parentPhone: '+1 (555) 121-8001',
+    parentEmail: 'vasudha.rao@parent.caspa.org',
+    attendancePercentage: 97.9,
+    feeOutstanding: 0,
+    busRoute: 'Route 12',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-1202',
+    admissionNo: 'CASPA-2026-1202',
+    fullName: 'Amelie Laurent',
+    grade: 'Grade 12',
+    section: '12A',
+    rollNo: 6,
+    gender: 'FEMALE',
+    parentName: 'Mr. Jean Laurent',
+    parentPhone: '+1 (555) 121-8002',
+    parentEmail: 'j.laurent@parent.caspa.org',
+    attendancePercentage: 94.5,
+    feeOutstanding: 0,
+    busRoute: 'Route 04',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-1203',
+    admissionNo: 'CASPA-2026-1203',
+    fullName: 'Ryan Takahashi',
+    grade: 'Grade 12',
+    section: '12B',
+    rollNo: 10,
+    gender: 'MALE',
+    parentName: 'Dr. Kenji Takahashi',
+    parentPhone: '+1 (555) 121-8003',
+    parentEmail: 'k.takahashi@parent.caspa.org',
+    attendancePercentage: 91.2,
+    feeOutstanding: 900,
+    busRoute: 'Route 08',
+    status: 'ACTIVE',
+  },
+  {
+    id: 'std-1204',
+    admissionNo: 'CASPA-2026-1204',
+    fullName: 'Nadia Kowalski',
+    grade: 'Grade 12',
+    section: '12B',
+    rollNo: 14,
+    gender: 'FEMALE',
+    parentName: 'Mrs. Elena Kowalski',
+    parentPhone: '+1 (555) 121-8004',
+    parentEmail: 'e.kowalski@parent.caspa.org',
+    attendancePercentage: 96.3,
+    feeOutstanding: 0,
+    busRoute: 'Route 02',
+    status: 'ACTIVE',
+  },
 ];
+
+export const INITIAL_TEACHER_STUDENTS: TeacherStudent[] = INITIAL_ADMIN_STUDENTS.map((std, idx) => {
+  const legacy = BASE_TEACHER_STUDENTS_BY_NAME[std.fullName.toLowerCase()];
+  if (legacy) {
+    return {
+      ...legacy,
+      rollNo: std.rollNo,
+      grade: `${std.grade} (${std.section})`,
+      section: std.section,
+      parentName: std.parentName,
+      parentPhone: std.parentPhone,
+    };
+  }
+  const initials = std.fullName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || '')
+    .join('');
+  return {
+    id: `ts-${std.id}`,
+    rollNo: std.rollNo,
+    fullName: std.fullName,
+    grade: `${std.grade} (${std.section})`,
+    section: std.section,
+    attendanceStatus: 'PRESENT',
+    unitTestScore: 82 + ((idx * 3) % 17),
+    maxScore: 100,
+    avatarInitials: initials || 'ST',
+    parentName: std.parentName,
+    parentPhone: std.parentPhone,
+  };
+});
 
 export const INITIAL_STAFF_MEMBERS: AdminStaffMember[] = [
   {
@@ -1335,6 +1911,94 @@ export const INITIAL_FEE_INVOICES: FeeInvoiceItem[] = [
 
 export const INITIAL_CLASS_SECTIONS: ClassSectionDetail[] = [
   {
+    id: 'sec-5a',
+    grade: 'Grade 5',
+    section: '5A',
+    classTeacher: 'Ms. Clara Bennett',
+    room: 'Room 101',
+    studentCount: 28,
+    capacity: 30,
+    periodsPerDay: 6,
+    syllabusCompletionRate: 72,
+  },
+  {
+    id: 'sec-5b',
+    grade: 'Grade 5',
+    section: '5B',
+    classTeacher: 'Mr. Ethan Brooks',
+    room: 'Room 102',
+    studentCount: 27,
+    capacity: 30,
+    periodsPerDay: 6,
+    syllabusCompletionRate: 70,
+  },
+  {
+    id: 'sec-6a',
+    grade: 'Grade 6',
+    section: '6A',
+    classTeacher: 'Ms. Priya Nair',
+    room: 'Room 105',
+    studentCount: 29,
+    capacity: 30,
+    periodsPerDay: 6,
+    syllabusCompletionRate: 69,
+  },
+  {
+    id: 'sec-6b',
+    grade: 'Grade 6',
+    section: '6B',
+    classTeacher: 'Mr. Lucas Meyer',
+    room: 'Room 106',
+    studentCount: 28,
+    capacity: 30,
+    periodsPerDay: 6,
+    syllabusCompletionRate: 67,
+  },
+  {
+    id: 'sec-7a',
+    grade: 'Grade 7',
+    section: '7A',
+    classTeacher: 'Dr. Hannah Reed',
+    room: 'Room 109',
+    studentCount: 30,
+    capacity: 32,
+    periodsPerDay: 7,
+    syllabusCompletionRate: 74,
+  },
+  {
+    id: 'sec-7b',
+    grade: 'Grade 7',
+    section: '7B',
+    classTeacher: 'Mr. Samuel Carter',
+    room: 'Room 110',
+    studentCount: 29,
+    capacity: 32,
+    periodsPerDay: 7,
+    syllabusCompletionRate: 71,
+  },
+  {
+    id: 'sec-8a',
+    grade: 'Grade 8',
+    section: '8A',
+    classTeacher: 'Ms. Olivia Grant',
+    room: 'Room 114',
+    studentCount: 30,
+    capacity: 32,
+    periodsPerDay: 7,
+    syllabusCompletionRate: 66,
+  },
+  {
+    id: 'sec-8b',
+    grade: 'Grade 8',
+    section: '8B',
+    classTeacher: 'Mr. Victor Hayes',
+    room: 'Room 115',
+    studentCount: 31,
+    capacity: 32,
+    periodsPerDay: 7,
+    syllabusCompletionRate: 68,
+  },
+  {
     id: 'sec-9a',
     grade: 'Grade 9',
     section: '9A',
@@ -1390,15 +2054,37 @@ export const INITIAL_CLASS_SECTIONS: ClassSectionDetail[] = [
     syllabusCompletionRate: 78,
   },
   {
-    id: 'sec-12',
+    id: 'sec-11a',
+    grade: 'Grade 11',
+    section: '11A',
+    classTeacher: 'Prof. Nina Kulkarni',
+    room: 'Room 308',
+    studentCount: 26,
+    capacity: 30,
+    periodsPerDay: 8,
+    syllabusCompletionRate: 75,
+  },
+  {
+    id: 'sec-12a',
     grade: 'Grade 12',
-    section: '12 Senior',
+    section: '12A',
     classTeacher: 'Dr. Katherine Sterling',
     room: 'Auditorium Hall 2',
     studentCount: 31,
     capacity: 35,
     periodsPerDay: 8,
     syllabusCompletionRate: 82,
+  },
+  {
+    id: 'sec-12b',
+    grade: 'Grade 12',
+    section: '12B',
+    classTeacher: 'Mr. Julian Mercer',
+    room: 'Room 402',
+    studentCount: 29,
+    capacity: 35,
+    periodsPerDay: 8,
+    syllabusCompletionRate: 80,
   },
 ];
 
@@ -1804,32 +2490,6 @@ export const INITIAL_PRINCIPAL_EXECUTIVE_APPROVALS: PrincipalExecutiveApproval[]
     submittedAt: 'Today, 09:15 AM',
   },
   {
-    id: 'exec-app-2',
-    initials: 'EV',
-    avatarBg: 'bg-sky-100 text-sky-800',
-    requesterName: 'Elena Vance',
-    requesterRole: 'Grade 9B • Roll No. 14 (Student)',
-    requesterRoleType: 'STUDENT',
-    categoryBadge: 'Fee Concession',
-    isEmergency: false,
-    slaString: '1d SLA • Priority Merit Review',
-    title: 'Merit Scholarship & Robotics Club Grant (Elena Vance)',
-    description: 'Sibling & National Debate Merit Tier 2 Adjustment for Semester 2. Applied relief: 15% tuition concession (₹18,500) verified with parent affidavit.',
-    amount: '₹18,500',
-    detailsBox: {
-      label: 'Accounts ledger verified',
-      value: 'Rank #2 GPA 3.90 Verified',
-      badge: 'Verified',
-    },
-    steps: [
-      { name: 'Submitted', completed: true },
-      { name: 'Principal Review', completed: false, current: true },
-      { name: 'Final Decision', completed: false },
-    ],
-    status: 'PENDING',
-    submittedAt: 'Yesterday, 04:20 PM',
-  },
-  {
     id: 'exec-app-1',
     initials: 'OD',
     avatarBg: 'bg-rose-100 text-rose-800',
@@ -1878,6 +2538,24 @@ export const INITIAL_PRINCIPAL_EXECUTIVE_APPROVALS: PrincipalExecutiveApproval[]
     ],
     status: 'PENDING',
     submittedAt: '4h ago',
+  },
+];
+
+export const INITIAL_STUDENT_TEACHER_APPROVALS: StudentTeacherApprovalRequest[] = [
+  {
+    id: 'stu-app-1',
+    studentName: 'Elena Vance',
+    gradeSection: '9B',
+    gradeLabel: 'Grade 9B',
+    rollNo: 14,
+    targetTeacherName: 'Mrs. Oswald',
+    categoryBadge: 'Academic & Lab Request',
+    title: 'Robotics Club Lab Access & Science Olympiad Prep Exemption',
+    description: 'Requesting Class Teacher permission for afternoon Innovation Lab access (Periods 6–7) to finalize the Solar Micro-Grid prototype and Olympiad practice sheet.',
+    attachmentOrDetail: 'Advisor Note: Lab 204 North',
+    isUrgent: false,
+    status: 'PENDING',
+    submittedAt: 'Today, 09:40 AM',
   },
 ];
 
@@ -2559,6 +3237,7 @@ class DatabaseStore {
       periodSubject: 'Period 1 • Mathematics',
     },
   ];
+  publishedAttendanceBatches: PublishedAttendanceBatch[] = [];
   absenceExcuses: {
     id: string;
     studentName: string;
@@ -2611,6 +3290,7 @@ class DatabaseStore {
   staffPayrollRecords: StaffPayrollRecord[] = [...INITIAL_STAFF_PAYROLL_RECORDS];
   principalSafeguardingCases: PrincipalSafeguardingCase[] = [...INITIAL_PRINCIPAL_SAFEGUARDING_CASES];
   principalExecutiveApprovals: PrincipalExecutiveApproval[] = [...INITIAL_PRINCIPAL_EXECUTIVE_APPROVALS];
+  studentTeacherApprovals: StudentTeacherApprovalRequest[] = [...INITIAL_STUDENT_TEACHER_APPROVALS];
   principalOperationsModules: PrincipalOperationModule[] = [...INITIAL_PRINCIPAL_OPERATIONS_MODULES];
   principalDefaulters = [
     { id: 'def-1', studentName: 'Marcus Brody', gradeSection: 'Grade 9B • Roll #14', overdueDays: 18, amount: '₹14,500', status: '18 days overdue', noticeLevel: 'First Notice' },
@@ -3104,6 +3784,16 @@ class DatabaseStore {
         `${ts.fullName.toLowerCase().replace(/\s+/g, '.')}@caspaschool.org` === q ||
         ts.fullName.toLowerCase().replace(/\s+/g, '.') === q
     );
+    const matchedStaffTeacher = this.staffMembers.find(
+      (stf) =>
+        stf.fullName.toLowerCase() === q ||
+        stf.email.toLowerCase() === q ||
+        stf.employeeId.toLowerCase() === q ||
+        `${stf.fullName.toLowerCase().replace(/\s+/g, '.')}@caspaschool.org` === q
+    );
+    const matchedClassSectionTeacher = this.classSections.find(
+      (cs) => cs.classTeacher.toLowerCase() === q
+    );
 
     // Determine target role
     let targetRole: RoleType = preferredRole || 'PRINCIPAL';
@@ -3112,6 +3802,8 @@ class DatabaseStore {
         targetRole = exactAccount.roleType;
       } else if (matchedStudentRecord || matchedTeacherStudent) {
         targetRole = 'STUDENT';
+      } else if (matchedStaffTeacher || matchedClassSectionTeacher) {
+        targetRole = 'TEACHER';
       } else if (q.includes('vice') || q.includes('vp') || q.includes('jenkins') || q.includes('sarah')) {
         targetRole = 'VICE_PRINCIPAL';
       } else if (q.includes('admin') || q.includes('clark') || q.includes('operations')) {
@@ -3148,6 +3840,26 @@ class DatabaseStore {
         email: stdEmail,
         roleType: 'STUDENT',
         designation: `${stdGrade} (${stdSection}) • Roll #${stdRoll}`,
+      };
+      this.registeredUsers.unshift(matchedUser);
+    } else if (targetRole === 'TEACHER' && (matchedStaffTeacher || matchedClassSectionTeacher)) {
+      const baseTemplate = USERS.TEACHER;
+      const tName = matchedStaffTeacher?.fullName || matchedClassSectionTeacher!.classTeacher;
+      const tDesignation =
+        matchedStaffTeacher?.designation ||
+        `${matchedClassSectionTeacher?.grade} (${matchedClassSectionTeacher?.section}) Class Teacher`;
+      const tEmail =
+        matchedStaffTeacher?.email ||
+        `${tName.toLowerCase().replace(/\s+/g, '.')}@caspaschool.org`;
+
+      matchedUser = {
+        ...baseTemplate,
+        id: matchedStaffTeacher?.id || `teacher-${Date.now()}`,
+        username: tName.toLowerCase().replace(/\s+/g, '.'),
+        fullName: tName,
+        email: tEmail,
+        roleType: 'TEACHER',
+        designation: tDesignation,
       };
       this.registeredUsers.unshift(matchedUser);
     } else if (raw && !defaultIdentifiers.has(q)) {
@@ -3391,12 +4103,60 @@ class DatabaseStore {
     return item;
   }
 
-  // Teacher Attendance Methods (Date-Aware & Synced to Student Panel)
+  // Teacher Attendance Methods (Date-Aware, Grade-Wise & Live Synced to Student + Admin Portals)
+  private syncStudentAttendancePercentage(std: TeacherStudent) {
+    const adminStd = this.students.find(
+      (s) =>
+        s.fullName.toLowerCase() === std.fullName.toLowerCase() ||
+        `ts-${s.id}` === std.id
+    );
+    if (!adminStd) return;
+
+    const studentLedgerEntries = this.studentAttendanceLedger.filter(
+      (entry) =>
+        entry.studentId === std.id ||
+        entry.studentName.toLowerCase() === std.fullName.toLowerCase()
+    );
+
+    const liveCalendarDays = this.attendanceHeatmap.map((day) => {
+      const dateStr = day.dateStr || `2026-09-${String(day.dayNumber).padStart(2, '0')}`;
+      const ledgerMatch = studentLedgerEntries.find((e) => e.date === dateStr);
+      const mapEntry = std.attendanceByDate?.[dateStr];
+      return {
+        ...day,
+        dateStr,
+        status: ledgerMatch?.status || mapEntry?.status || day.status,
+      };
+    });
+
+    const extraDateEntries = studentLedgerEntries.filter(
+      (entry) => !liveCalendarDays.some((d) => d.dateStr === entry.date)
+    );
+    const schoolDays = liveCalendarDays.filter((d) => d.status !== 'WEEKEND');
+    const presentCount =
+      schoolDays.filter((d) => d.status === 'PRESENT').length +
+      extraDateEntries.filter((e) => e.status === 'PRESENT').length;
+    const lateCount =
+      schoolDays.filter((d) => d.status === 'LATE').length +
+      extraDateEntries.filter((e) => e.status === 'LATE').length;
+    const absentCount =
+      schoolDays.filter((d) => d.status === 'ABSENT').length +
+      extraDateEntries.filter((e) => e.status === 'ABSENT').length;
+    const totalDays = presentCount + lateCount + absentCount;
+
+    if (totalDays > 0) {
+      adminStd.attendancePercentage = Number(
+        (((presentCount + lateCount * 0.5) / totalDays) * 100).toFixed(1)
+      );
+    }
+  }
+
   setStudentAttendance(
     studentId: string,
     status: 'PRESENT' | 'ABSENT' | 'LATE',
     dateStr: string = '2026-09-23',
-    periodSubject: string = 'Period 1 • Mathematics'
+    periodSubject: string = 'Period 1 • Mathematics',
+    skipAuditLog: boolean = false
   ) {
     const std = this.teacherStudents.find((s) => s.id === studentId);
     const teacherName =
@@ -3444,28 +4204,89 @@ class DatabaseStore {
         this.studentAttendanceLedger.unshift(entry);
       }
 
-      // Also update the base heatmap day cell if dayNum is 1..30
-      const heatmapCell = this.attendanceHeatmap.find((d) => d.dayNumber === dayNum);
-      if (heatmapCell) {
-        heatmapCell.status = status;
-        heatmapCell.dateStr = dateStr;
-        heatmapCell.markedByTeacher = teacherName;
-        heatmapCell.markedAt = timeNow;
-        heatmapCell.periodSubject = periodSubject;
-        heatmapCell.studentName = std.fullName;
-        heatmapCell.hasIncident = status === 'ABSENT';
-      }
+      // Sync recalculated live attendance percentage to Admin Student Directory
+      this.syncStudentAttendancePercentage(std);
 
-      this.logAudit(
-        teacherName,
-        'TEACHER',
-        'MARK_ATTENDANCE',
-        'ATTENDANCE',
-        `${std.fullName} (${dateStr})`,
-        `Marked ${std.fullName} as ${status} on ${dateStr} (${periodSubject})`
-      );
+      if (!skipAuditLog) {
+        this.logAudit(
+          teacherName,
+          'TEACHER',
+          'MARK_ATTENDANCE',
+          'ATTENDANCE',
+          `${std.fullName} (${dateStr})`,
+          `Marked ${std.fullName} (${std.grade}) as ${status} on ${dateStr} (${periodSubject})`
+        );
+      }
     }
     return std;
+  }
+
+  publishGradeAttendance(
+    gradeLabel: string,
+    entries: Array<{ studentId: string; status: 'PRESENT' | 'ABSENT' | 'LATE' }>,
+    dateStr: string = '2026-09-23',
+    periodSubject: string = 'Period 1 • Mathematics'
+  ) {
+    const teacherName =
+      this.currentUser?.roleType === 'TEACHER' ? this.currentUser.fullName : 'Mrs. Oswald';
+    const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    const studentNames: string[] = [];
+    let presentCount = 0;
+    let absentCount = 0;
+    let lateCount = 0;
+
+    entries.forEach((item) => {
+      const updated = this.setStudentAttendance(
+        item.studentId,
+        item.status,
+        dateStr,
+        periodSubject,
+        true
+      );
+      if (updated) {
+        studentNames.push(updated.fullName);
+        if (item.status === 'PRESENT') presentCount += 1;
+        else if (item.status === 'ABSENT') absentCount += 1;
+        else lateCount += 1;
+      }
+    });
+
+    const batchId = `pub-${gradeLabel.replace(/\s+/g, '-').toLowerCase()}-${dateStr}`;
+    const batchRecord: PublishedAttendanceBatch = {
+      id: batchId,
+      gradeLabel,
+      date: dateStr,
+      periodSubject,
+      publishedBy: teacherName,
+      publishedAt: timeNow,
+      studentCount: studentNames.length,
+      presentCount,
+      absentCount,
+      lateCount,
+    };
+
+    const existingBatchIdx = this.publishedAttendanceBatches.findIndex((b) => b.id === batchId);
+    if (existingBatchIdx >= 0) {
+      this.publishedAttendanceBatches[existingBatchIdx] = batchRecord;
+    } else {
+      this.publishedAttendanceBatches.unshift(batchRecord);
+    }
+
+    this.logAudit(
+      teacherName,
+      'TEACHER',
+      'PUBLISH_GRADE_ATTENDANCE',
+      'ATTENDANCE',
+      `${gradeLabel} (${dateStr})`,
+      `Published ${gradeLabel} attendance for ${dateStr} (${studentNames.length} students: ${presentCount}P / ${absentCount}A / ${lateCount}L) to Student & Admin Portals`
+    );
+
+    return {
+      batch: batchRecord,
+      updatedCount: studentNames.length,
+      studentNames,
+    };
   }
 
   markAllStudentsPresent(
@@ -3483,7 +4304,7 @@ class DatabaseStore {
     );
 
     targets.forEach((s) => {
-      this.setStudentAttendance(s.id, 'PRESENT', dateStr, periodSubject);
+      this.setStudentAttendance(s.id, 'PRESENT', dateStr, periodSubject, true);
     });
 
     this.logAudit(
@@ -3804,7 +4625,7 @@ class DatabaseStore {
 
       // Sync updates to Teacher Roster as well
       const teacherStd = this.teacherStudents.find(
-        (ts) => ts.id === id || ts.fullName.toLowerCase() === oldName.toLowerCase()
+        (ts) => ts.id === id || ts.id === `ts-${id}` || ts.fullName.toLowerCase() === oldName.toLowerCase()
       );
       if (teacherStd) {
         if (updates.fullName) {
@@ -3816,8 +4637,10 @@ class DatabaseStore {
             .slice(0, 2)
             .toUpperCase();
         }
-        if (updates.grade) teacherStd.grade = updates.grade;
-        if (updates.section) teacherStd.section = updates.section;
+        if (updates.grade || updates.section) {
+          teacherStd.grade = `${std.grade} (${std.section})`;
+          teacherStd.section = std.section;
+        }
         if (updates.parentName) teacherStd.parentName = updates.parentName;
         if (updates.parentPhone) teacherStd.parentPhone = updates.parentPhone;
       }
@@ -3844,6 +4667,7 @@ class DatabaseStore {
     this.teacherStudents = this.teacherStudents.filter(
       (ts) =>
         ts.id !== id &&
+        ts.id !== `ts-${id}` &&
         ts.fullName.toLowerCase() !== removedStudent.fullName.toLowerCase()
     );
 
@@ -4240,6 +5064,117 @@ class DatabaseStore {
       `Submitted "${newApproval.title}" (${newApproval.categoryBadge}) for Principal Executive Approval`
     );
     return newApproval;
+  }
+
+  getClassTeacherForSection(gradeSection?: string): string {
+    const clean = (gradeSection || '9B').replace(/^Grade\s*/i, '').replace(/[\s-]+/g, '').toLowerCase();
+    const match = this.classSections.find((cs) => {
+      const csSec = cs.section.replace(/[\s-]+/g, '').toLowerCase();
+      const csFull = `${cs.grade}${cs.section}`.replace(/^Grade\s*/i, '').replace(/[\s-]+/g, '').toLowerCase();
+      return csSec === clean || csFull === clean || clean.includes(csSec);
+    });
+    return match?.classTeacher || 'Mrs. Oswald';
+  }
+
+  submitStudentTeacherApprovalRequest(data: {
+    studentName?: string;
+    gradeSection?: string;
+    gradeLabel?: string;
+    rollNo?: number;
+    targetTeacherName?: string;
+    categoryBadge: string;
+    title: string;
+    description: string;
+    attachmentOrDetail?: string;
+    isUrgent?: boolean;
+  }) {
+    const studentName =
+      data.studentName ||
+      (this.currentUser?.roleType === 'STUDENT' ? this.currentUser.fullName : 'Elena Vance');
+
+    const matchedStudent =
+      this.students.find((s) => s.fullName.toLowerCase() === studentName.toLowerCase()) ||
+      this.teacherStudents.find((s) => s.fullName.toLowerCase() === studentName.toLowerCase());
+
+    const resolvedSection = (
+      data.gradeSection ||
+      (matchedStudent as any)?.section ||
+      this.currentUser?.designation?.match(/\(([0-9A-Za-z-\s]+)\)/)?.[1] ||
+      '9B'
+    ).trim();
+
+    const resolvedGradeLabel =
+      data.gradeLabel ||
+      (matchedStudent
+        ? `${matchedStudent.grade}`.includes(resolvedSection)
+          ? matchedStudent.grade
+          : `${matchedStudent.grade} (${resolvedSection})`
+        : `Grade ${resolvedSection}`);
+
+    const resolvedTeacher =
+      data.targetTeacherName || this.getClassTeacherForSection(resolvedSection);
+
+    const newReq: StudentTeacherApprovalRequest = {
+      id: `stu-app-${Date.now()}`,
+      studentId: matchedStudent?.id || this.currentUser?.id,
+      studentName,
+      gradeSection: resolvedSection,
+      gradeLabel: resolvedGradeLabel,
+      rollNo: data.rollNo ?? matchedStudent?.rollNo ?? 14,
+      targetTeacherName: resolvedTeacher,
+      categoryBadge: data.categoryBadge,
+      title: data.title,
+      description: data.description,
+      attachmentOrDetail: data.attachmentOrDetail,
+      isUrgent: data.isUrgent || false,
+      status: 'PENDING',
+      submittedAt: `Today, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+    };
+
+    this.studentTeacherApprovals.unshift(newReq);
+    this.logAudit(
+      studentName,
+      'STUDENT',
+      'SUBMIT_CLASS_TEACHER_APPROVAL',
+      'STUDENT_APPROVALS',
+      newReq.id,
+      `Submitted "${newReq.title}" (${newReq.gradeLabel}) to Class Teacher ${resolvedTeacher}`
+    );
+    return newReq;
+  }
+
+  reviewStudentTeacherApproval(
+    requestId: string,
+    action: 'APPROVED' | 'CHANGES_REQUESTED' | 'REJECTED',
+    teacherNote?: string
+  ) {
+    const item = this.studentTeacherApprovals.find((a) => a.id === requestId);
+    const reviewer =
+      this.currentUser?.roleType === 'TEACHER'
+        ? this.currentUser.fullName
+        : item?.targetTeacherName || 'Mrs. Oswald';
+
+    if (item) {
+      item.status = action;
+      item.teacherNote =
+        (teacherNote && teacherNote.trim()) ||
+        (action === 'APPROVED'
+          ? `Approved by Class Teacher ${reviewer}. Authorized for ${item.gradeLabel}.`
+          : action === 'CHANGES_REQUESTED'
+          ? `Please update your request details and resubmit to ${reviewer}.`
+          : `Request declined by Class Teacher ${reviewer}.`);
+      item.updatedAt = `Today, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+
+      this.logAudit(
+        reviewer,
+        'TEACHER',
+        'REVIEW_STUDENT_APPROVAL',
+        'STUDENT_APPROVALS',
+        requestId,
+        `${action} student request "${item.title}" from ${item.studentName} (${item.gradeLabel})`
+      );
+    }
+    return item;
   }
 
   triggerEmergencyProtocol(protocol: 'LOCKDOWN' | 'BROADCAST' | 'EVACUATE', details?: string) {

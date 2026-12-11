@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { downloadClassNotesPdf } from '../../utils/downloadHelper';
-import { ExecutiveApprovalTrackerCard } from '../common/ExecutiveApprovalTrackerCard';
+import { StudentTeacherApprovalTrackerCard } from './StudentTeacherApprovalTrackerCard';
 import { AccessControlledBadge } from '../common/AccessControlledBadge';
 
 interface StudentDashboardScreenProps {
@@ -739,8 +739,13 @@ export const StudentDashboardScreen: React.FC<StudentDashboardScreenProps> = ({ 
         </div>
       )}
 
-      {/* Principal Executive Approvals Tracker */}
-      <ExecutiveApprovalTrackerCard roleContext="STUDENT" defaultCategory="Academic Blueprint" />
+      {/* Class Teacher Approvals Tracker (routed to the student's particular Class Teacher) */}
+      <StudentTeacherApprovalTrackerCard
+        studentName={activeStudentObj?.fullName || currentUser?.fullName || 'Elena Vance'}
+        gradeSection={activeSection}
+        gradeLabel={activeGradeLabel}
+        rollNo={activeStudentObj?.rollNo || 14}
+      />
 
       {/* ================= CONFIDENTIAL ANTI-RAGGING / SAFETY / COUNSELLING MODAL (Section 11) ================= */}
       {isSafetyModalOpen && (

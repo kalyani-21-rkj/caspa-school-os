@@ -118,6 +118,10 @@ export interface StudentAchievement {
   ranking: string;
   isFeatured?: boolean;
   awardYear: string;
+  certificateId?: string;
+  teacherName?: string;
+  teacherDesignation?: string;
+  issuedDate?: string;
 }
 
 export interface AttendanceDayRecord {
@@ -143,6 +147,19 @@ export interface StudentDateAttendanceEntry {
   markedBy: string;
   markedAt: string;
   periodSubject: string;
+}
+
+export interface PublishedAttendanceBatch {
+  id: string;
+  gradeLabel: string;
+  date: string;
+  periodSubject: string;
+  publishedBy: string;
+  publishedAt: string;
+  studentCount: number;
+  presentCount: number;
+  absentCount: number;
+  lateCount: number;
 }
 
 export interface AbsenceExcuseItem {
@@ -903,4 +920,21 @@ export interface ParentPtmBooking {
   notes?: string;
 }
 
-
+export interface StudentTeacherApprovalRequest {
+  id: string;
+  studentId?: string;
+  studentName: string;
+  gradeSection: string;
+  gradeLabel: string;
+  rollNo?: number;
+  targetTeacherName: string;
+  categoryBadge: string;
+  title: string;
+  description: string;
+  attachmentOrDetail?: string;
+  isUrgent?: boolean;
+  status: 'PENDING' | 'APPROVED' | 'CHANGES_REQUESTED' | 'REJECTED';
+  teacherNote?: string;
+  submittedAt: string;
+  updatedAt?: string;
+}

@@ -304,14 +304,15 @@ export const PrincipalPayrollSummaryScreen: React.FC<PrincipalPayrollSummaryScre
 
                   <div className="flex items-center space-x-2 shrink-0">
                     <button
-                      onClick={() => {
-                        downloadStaffPayrollSlipPdf({
+                      onClick={async () => {
+                        await downloadStaffPayrollSlipPdf({
                           employeeId: rec.employeeId,
                           staffName: rec.staffName,
                           designation: rec.designation,
                           department: rec.department,
                           salaryGrade: rec.salaryGrade,
                           monthlySalaryFormatted: rec.monthlySalaryFormatted,
+                          monthlySalaryNumeric: rec.monthlySalaryNumeric,
                           bankName: rec.bankName,
                           accountNumberMasked: rec.accountNumberMasked,
                           ifscCode: rec.ifscCode,

@@ -336,10 +336,314 @@ export interface CertificateDownloadParams {
   ranking: string;
   awardYear: string;
   studentName?: string;
+  studentId?: string;
   grade?: string;
+  rollNo?: string | number;
+  certificateId?: string;
+  issuedDate?: string;
+  schoolName?: string;
+  principalName?: string;
+  principalTitle?: string;
+  teacherName?: string;
+  teacherTitle?: string;
 }
 
-export const downloadCertificatePdf = (params: CertificateDownloadParams): void => {
+const buildImagePdfBlob = (
+  jpegBytes: Uint8Array,
+  pixelWidth: number,
+  pixelHeight: number,
+  pageWidthPt = 792,
+  pageHeightPt = 612
+): Blob => {
+  const enc = new TextEncoder();
+  const contentStreamStr = `q\n${pageWidthPt} 0 0 ${pageHeightPt} 0 0 cm\n/Im1 Do\nQ\n`;
+  const contentStreamBytes = enc.encode(contentStreamStr);
+
+  const header = new Uint8Array([
+    0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, // %PDF-1.4\n
+    0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a, // binary comment
+  ]);
+
+  const obj1 = enc.encode('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  const obj2 = enc.encode('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+  const obj3 = enc.encode(
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << /XObject << /Im1 4 0 R >> >> /MediaBox [0 0 ${pageWidthPt} ${pageHeightPt}] /Contents 5 0 R >>\nendobj\n`
+  );
+  const obj4Head = enc.encode(
+    `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pixelWidth} /Height ${pixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`
+  );
+  const obj4Tail = enc.encode('\nendstream\nendobj\n');
+  const obj5 = enc.encode(
+    `5 0 obj\n<< /Length ${contentStreamBytes.length} >>\nstream\n${contentStreamStr}endstream\nendobj\n`
+  );
+
+  const chunks: Uint8Array[] = [];
+  const offsets: number[] = [];
+  let cursor = 0;
+
+  const pushChunk = (chunk: Uint8Array) => {
+    chunks.push(chunk);
+    cursor += chunk.length;
+  };
+
+  pushChunk(header);
+
+  offsets.push(cursor);
+  pushChunk(obj1);
+
+  offsets.push(cursor);
+  pushChunk(obj2);
+
+  offsets.push(cursor);
+  pushChunk(obj3);
+
+  offsets.push(cursor);
+  pushChunk(obj4Head);
+  pushChunk(jpegBytes);
+  pushChunk(obj4Tail);
+
+  offsets.push(cursor);
+  pushChunk(obj5);
+
+  const xrefOffset = cursor;
+  let xref = `xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) {
+    xref += `${String(off).padStart(10, '0')} 00000 n \n`;
+  }
+  xref += `trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  pushChunk(enc.encode(xref));
+
+  const combined = new Uint8Array(cursor);
+  let writePos = 0;
+  for (const ch of chunks) {
+    combined.set(ch, writePos);
+    writePos += ch.length;
+  }
+  return new Blob([combined], { type: 'application/pdf' });
+};
+
+const loadImageWithTimeout = (src: string, timeoutMs = 1500): Promise<HTMLImageElement | null> => {
+  return new Promise((resolve) => {
+    if (typeof Image === 'undefined') {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = window.setTimeout(() => {
+      resolve(null);
+    }, timeoutMs);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = src;
+  });
+};
+
+const drawCalligraphicSignature = (
+  ctx: CanvasRenderingContext2D,
+  name: string,
+  centerX: number,
+  baselineY: number,
+  variant: 'PRINCIPAL' | 'TEACHER'
+) => {
+  ctx.save();
+  ctx.strokeStyle = '#0F2B46';
+  ctx.fillStyle = '#0F2B46';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Deterministic pseudo-random helper based on signer's name
+  const seed = name.split('').reduce((acc, ch, i) => acc + ch.charCodeAt(0) * (i + 3), 17);
+  const w = 310;
+  const startX = centerX - w / 2;
+
+  ctx.beginPath();
+  if (variant === 'PRINCIPAL') {
+    // Bold sweeping "Dr. Mehta" calligraphic flourish
+    ctx.lineWidth = 4.6;
+    ctx.moveTo(startX + 18, baselineY - 12);
+    ctx.bezierCurveTo(startX + 4, baselineY - 64, startX + 74, baselineY - 76, startX + 66, baselineY - 18);
+    ctx.bezierCurveTo(startX + 62, baselineY + 4, startX + 26, baselineY - 2, startX + 44, baselineY - 26);
+    ctx.quadraticCurveTo(startX + 78, baselineY - 40, startX + 94, baselineY - 16);
+    ctx.quadraticCurveTo(startX + 104, baselineY - 28, startX + 118, baselineY - 16);
+    // Rising 'M' stem
+    ctx.moveTo(startX + 132, baselineY - 8);
+    ctx.bezierCurveTo(startX + 144, baselineY - 78, startX + 162, baselineY - 66, startX + 166, baselineY - 16);
+    ctx.bezierCurveTo(startX + 174, baselineY - 64, startX + 194, baselineY - 62, startX + 198, baselineY - 14);
+    ctx.bezierCurveTo(startX + 214, baselineY - 38, startX + 226, baselineY - 10, startX + 238, baselineY - 28);
+    ctx.bezierCurveTo(startX + 250, baselineY - 46, startX + 262, baselineY - 12, startX + 286, baselineY - 22);
+    ctx.stroke();
+
+    // Signature underline swoosh
+    ctx.beginPath();
+    ctx.lineWidth = 3.2;
+    ctx.moveTo(startX + 24, baselineY + 4);
+    ctx.quadraticCurveTo(centerX + 10, baselineY - 6, startX + 292, baselineY - 2);
+    ctx.stroke();
+
+    // Initial dot flourish
+    ctx.beginPath();
+    ctx.arc(startX + 114, baselineY - 12, 3, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Distinct cursive teacher signature seeded from teacherName
+    const amp = 26 + (seed % 18);
+    const slant = (seed % 15) - 7;
+    ctx.lineWidth = 4.2;
+    ctx.moveTo(startX + 16, baselineY - 16);
+    ctx.bezierCurveTo(
+      startX + 18 + slant,
+      baselineY - 66,
+      startX + 68,
+      baselineY - 68,
+      startX + 58,
+      baselineY - 14
+    );
+    ctx.quadraticCurveTo(startX + 76, baselineY - amp - 12, startX + 94, baselineY - 16);
+    ctx.quadraticCurveTo(startX + 112, baselineY - 36, startX + 128, baselineY - 14);
+    ctx.bezierCurveTo(
+      startX + 142,
+      baselineY - 58,
+      startX + 168,
+      baselineY - 52,
+      startX + 174,
+      baselineY - 14
+    );
+    ctx.quadraticCurveTo(startX + 196, baselineY - 34, startX + 216, baselineY - 18);
+    ctx.quadraticCurveTo(startX + 236, baselineY - 38, startX + 258, baselineY - 16);
+    ctx.quadraticCurveTo(startX + 276, baselineY - 24, startX + 296, baselineY - 30);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.lineWidth = 2.8;
+    ctx.moveTo(startX + 40, baselineY + 3);
+    ctx.quadraticCurveTo(centerX, baselineY - 5, startX + 286, baselineY - 4);
+    ctx.stroke();
+  }
+  ctx.restore();
+};
+
+const drawGoldSeal = (ctx: CanvasRenderingContext2D, cx: number, cy: number) => {
+  ctx.save();
+
+  // Dual Navy & Gold Ribbon Tails below seal
+  ctx.fillStyle = '#0E2C48';
+  ctx.beginPath();
+  ctx.moveTo(cx - 42, cy + 48);
+  ctx.lineTo(cx - 70, cy + 146);
+  ctx.lineTo(cx - 34, cy + 124);
+  ctx.lineTo(cx - 10, cy + 148);
+  ctx.lineTo(cx - 6, cy + 54);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#176B87';
+  ctx.beginPath();
+  ctx.moveTo(cx + 6, cy + 54);
+  ctx.lineTo(cx + 10, cy + 148);
+  ctx.lineTo(cx + 34, cy + 124);
+  ctx.lineTo(cx + 70, cy + 146);
+  ctx.lineTo(cx + 42, cy + 48);
+  ctx.closePath();
+  ctx.fill();
+
+  // Gold ribbon edge trim
+  ctx.strokeStyle = '#D4AF37';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Scalloped 24-point Gold Rosette
+  const outerR = 92;
+  const innerR = 80;
+  const points = 24;
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const angle = (i * Math.PI) / points;
+    const r = i % 2 === 0 ? outerR : innerR;
+    const px = cx + Math.cos(angle) * r;
+    const py = cy + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+
+  const grad = ctx.createRadialGradient(cx - 22, cy - 24, 10, cx, cy, outerR);
+  grad.addColorStop(0, '#FFF1A8');
+  grad.addColorStop(0.45, '#E2B842');
+  grad.addColorStop(1, '#A67812');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#8B6209';
+  ctx.stroke();
+
+  // Inner embossed circles
+  ctx.beginPath();
+  ctx.arc(cx, cy, 66, 0, Math.PI * 2);
+  ctx.fillStyle = '#0E2C48';
+  ctx.fill();
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = '#F7DF88';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 56, 0, Math.PI * 2);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#D4AF37';
+  ctx.stroke();
+
+  // Seal typography
+  ctx.fillStyle = '#FBE69B';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 14px Georgia, serif';
+  ctx.fillText('CASPA ACADEMY', cx, cy - 22);
+  ctx.font = 'bold 18px Georgia, serif';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('OFFICIAL SEAL', cx, cy + 5);
+  ctx.font = 'bold 13px "Helvetica Neue", Arial, sans-serif';
+  ctx.fillStyle = '#FBE69B';
+  ctx.fillText('★ EST. 1998 ★', cx, cy + 28);
+
+  ctx.restore();
+};
+
+const drawWrappedCanvasText = (
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  centerX: number,
+  startY: number,
+  maxWidth: number,
+  lineHeight: number
+): number => {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let line = '';
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w;
+    if (ctx.measureText(test).width <= maxWidth) {
+      line = test;
+    } else {
+      if (line) lines.push(line);
+      line = w;
+    }
+  }
+  if (line) lines.push(line);
+
+  let y = startY;
+  for (const l of lines.slice(0, 3)) {
+    ctx.fillText(l, centerX, y);
+    y += lineHeight;
+  }
+  return y;
+};
+
+export const downloadCertificatePdf = async (params: CertificateDownloadParams): Promise<void> => {
   const {
     title,
     subtitle,
@@ -347,70 +651,360 @@ export const downloadCertificatePdf = (params: CertificateDownloadParams): void 
     ranking,
     awardYear,
     studentName = 'Elena Vance',
+    studentId = 'CASPA-2026-0891',
     grade = 'Grade 9B',
+    rollNo,
+    certificateId,
+    issuedDate = 'Academic Session ' + awardYear,
+    schoolName = 'CASPA INTERNATIONAL ACADEMY',
+    principalName = 'Dr. Mehta',
+    principalTitle = 'Principal & Executive Head',
+    teacherName = 'Mrs. Eleanor Oswald',
+    teacherTitle = 'Class Teacher & Faculty Mentor',
   } = params;
 
-  const credentialId = `CASPA-CERT-${awardYear.replace(/[^0-9]/g, '') || '2025'}-${Math.abs(
-    title.split('').reduce((acc, c) => acc + c.charCodeAt(0), 1000)
-  )}`;
+  const credentialId =
+    certificateId ||
+    `CASPA-CERT-${awardYear.replace(/[^0-9]/g, '') || '2025'}-${Math.abs(
+      (title + studentName).split('').reduce((acc, c) => acc + c.charCodeAt(0), 1041)
+    )}`;
 
+  // High-DPI Landscape Canvas (US Letter Landscape 792x612 @ 3x = 2376x1836)
+  const width = 2376;
+  const height = 1836;
+  const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  const ctx = canvas ? canvas.getContext('2d') : null;
+
+  if (canvas && ctx) {
+    canvas.width = width;
+    canvas.height = height;
+
+    const logoImg = await loadImageWithTimeout('/assets/aistudio/caspa_logo_7f187f6a.png');
+
+    // 1. Warm Ivory Parchment Base + Soft Center Glow
+    ctx.fillStyle = '#FCF9F0';
+    ctx.fillRect(0, 0, width, height);
+
+    const bgGrad = ctx.createRadialGradient(
+      width / 2,
+      height / 2,
+      120,
+      width / 2,
+      height / 2,
+      width * 0.65
+    );
+    bgGrad.addColorStop(0, '#FFFFFF');
+    bgGrad.addColorStop(0.65, '#FCF9F0');
+    bgGrad.addColorStop(1, '#F3EBD8');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle Security Watermark Pattern
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.rotate(-Math.PI / 10);
+    ctx.fillStyle = 'rgba(14, 44, 72, 0.025)';
+    ctx.font = 'bold 34px Georgia, serif';
+    ctx.textAlign = 'center';
+    for (let wy = -900; wy <= 900; wy += 190) {
+      for (let wx = -1200; wx <= 1200; wx += 740) {
+        ctx.fillText('CASPA INTERNATIONAL ACADEMY • VERIFIED HONOR', wx, wy);
+      }
+    }
+    ctx.restore();
+
+    // Ghosted Center Crest Watermark
+    if (logoImg) {
+      ctx.save();
+      ctx.globalAlpha = 0.055;
+      ctx.drawImage(logoImg, width / 2 - 340, height / 2 - 300, 680, 680);
+      ctx.restore();
+    }
+
+    // 2. Triple Regal Borders (Outer Navy, Middle Antique Gold, Inner Teal/Navy Filigree)
+    ctx.strokeStyle = '#0E2C48';
+    ctx.lineWidth = 22;
+    ctx.strokeRect(48, 48, width - 96, height - 96);
+
+    ctx.strokeStyle = '#C89E2B';
+    ctx.lineWidth = 7;
+    ctx.strokeRect(76, 76, width - 152, height - 152);
+
+    ctx.strokeStyle = '#176B87';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(94, 94, width - 188, height - 188);
+
+    // Ornate Corner Medallions
+    const corners: [number, number, number, number][] = [
+      [94, 94, 1, 1],
+      [width - 94, 94, -1, 1],
+      [94, height - 94, 1, -1],
+      [width - 94, height - 94, -1, -1],
+    ];
+    for (const [cx, cy, dx, dy] of corners) {
+      ctx.save();
+      ctx.strokeStyle = '#C89E2B';
+      ctx.fillStyle = '#0E2C48';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + dy * 92);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + dx * 92, cy);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx + dx * 24, cy + dy * 24, 13, 0, Math.PI * 2);
+      ctx.fillStyle = '#C89E2B';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#0E2C48';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Top Corner Official IDs (Certificate ID & Student ID)
+    ctx.save();
+    // Top-Left Certificate ID Pill
+    ctx.fillStyle = '#F3F7FA';
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 2;
+    ctx.fillRect(138, 128, 490, 74);
+    ctx.strokeRect(138, 128, 490, 74);
+    ctx.fillStyle = '#64748B';
+    ctx.font = 'bold 18px "Helvetica Neue", Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('OFFICIAL CERTIFICATE ID', 162, 155);
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 24px "Courier New", monospace';
+    ctx.fillText(credentialId, 162, 188);
+
+    // Top-Right Student ID & Issue Date Pill
+    ctx.fillStyle = '#F3F7FA';
+    ctx.fillRect(width - 628, 128, 490, 74);
+    ctx.strokeRect(width - 628, 128, 490, 74);
+    ctx.fillStyle = '#64748B';
+    ctx.font = 'bold 18px "Helvetica Neue", Arial, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(`ISSUED: ${issuedDate.toUpperCase()}`, width - 162, 155);
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 24px "Courier New", monospace';
+    ctx.fillText(`STUDENT ID: ${studentId}`, width - 162, 188);
+    ctx.restore();
+
+    // 4. School Logo Above + School Name Header
+    const logoCenterY = 226;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(width / 2, logoCenterY, 96, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#C89E2B';
+    ctx.stroke();
+
+    if (logoImg) {
+      ctx.beginPath();
+      ctx.arc(width / 2, logoCenterY, 88, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(logoImg, width / 2 - 84, logoCenterY - 84, 168, 168);
+    } else {
+      ctx.fillStyle = '#0E2C48';
+      ctx.font = 'bold 42px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('CASPA', width / 2, logoCenterY + 14);
+    }
+    ctx.restore();
+
+    // School Title directly below Logo
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 54px Georgia, "Times New Roman", serif';
+    ctx.fillText(schoolName.toUpperCase(), width / 2, 384);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 22px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(
+      'CASPA CENTRAL CAMPUS (MAIN)  •  AFFILIATED TO CENTRAL ACADEMIC & HONORS BOARD  •  EST. 1998',
+      width / 2,
+      422
+    );
+
+    // Decorative Gold Divider Bar
+    ctx.fillStyle = '#C89E2B';
+    ctx.fillRect(width / 2 - 420, 444, 840, 4);
+    ctx.save();
+    ctx.translate(width / 2, 446);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#0E2C48';
+    ctx.fillRect(-10, -10, 20, 20);
+    ctx.restore();
+
+    // 5. Main Certificate Title
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 74px Georgia, "Times New Roman", serif';
+    ctx.fillText('CERTIFICATE OF ACHIEVEMENT', width / 2, 540);
+
+    // Category Ribbon Badge
+    const ribbonText = `★  ${category.toUpperCase()} HONORS & MERIT DISTINCTION  ★`;
+    ctx.font = 'bold 24px "Helvetica Neue", Arial, sans-serif';
+    const ribbonW = Math.max(540, ctx.measureText(ribbonText).width + 90);
+    ctx.fillStyle = '#0E2C48';
+    ctx.fillRect(width / 2 - ribbonW / 2, 566, ribbonW, 50);
+    ctx.strokeStyle = '#C89E2B';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(width / 2 - ribbonW / 2, 566, ribbonW, 50);
+    ctx.fillStyle = '#FCE8A6';
+    ctx.fillText(ribbonText, width / 2, 599);
+
+    // 6. Citation & Student Spotlight
+    ctx.fillStyle = '#475569';
+    ctx.font = 'italic 30px Georgia, serif';
+    ctx.fillText('This is to proudly certify that', width / 2, 682);
+
+    ctx.fillStyle = '#125870';
+    ctx.font = 'italic bold 86px Georgia, "Times New Roman", serif';
+    ctx.fillText(studentName, width / 2, 782);
+
+    // Gold flourish rule under student name
+    ctx.fillStyle = '#C89E2B';
+    ctx.fillRect(width / 2 - 410, 804, 820, 3);
+
+    const rollText = rollNo ? `   •   Roll No.: ${rollNo}` : '';
+    ctx.fillStyle = '#334155';
+    ctx.font = 'bold 25px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(
+      `Student ID: ${studentId}   •   Class / Grade: ${grade}${rollText}`,
+      width / 2,
+      850
+    );
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '30px Georgia, serif';
+    ctx.fillText(
+      'has been conferred this honor in recognition of exemplary dedication and distinction in',
+      width / 2,
+      914
+    );
+
+    // Honor Title & Citation Panel
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(240, 948, width - 480, 224);
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(240, 948, width - 480, 224);
+
+    // Accent left & right gold strips on citation panel
+    ctx.fillStyle = '#C89E2B';
+    ctx.fillRect(240, 948, 12, 224);
+    ctx.fillRect(width - 252, 948, 12, 224);
+
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 50px Georgia, "Times New Roman", serif';
+    ctx.fillText(title, width / 2, 1018);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = '28px Georgia, serif';
+    drawWrappedCanvasText(ctx, subtitle, width / 2, 1068, width - 580, 36);
+
+    ctx.fillStyle = '#176B87';
+    ctx.font = 'bold 26px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(
+      `Distinction / Standing: ${ranking}   |   Academic Session: ${awardYear}`,
+      width / 2,
+      1144
+    );
+
+    // 7. Bottom Signatories & Gold Seal Row
+    const sigLineY = 1485;
+    const leftSigX = 485;
+    const centerSealX = width / 2;
+    const rightSigX = width - 485;
+
+    // Left: Particular Teacher Name & Signature
+    drawCalligraphicSignature(ctx, teacherName, leftSigX, sigLineY - 22, 'TEACHER');
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(leftSigX - 240, sigLineY);
+    ctx.lineTo(leftSigX + 240, sigLineY);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 31px Georgia, serif';
+    ctx.fillText(teacherName, leftSigX, sigLineY + 46);
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 22px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(teacherTitle, leftSigX, sigLineY + 82);
+    ctx.fillStyle = '#176B87';
+    ctx.font = 'bold 18px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('VERIFIED TEACHER SIGNATORY', leftSigX, sigLineY + 114);
+
+    // Center: Gold Embossed School Seal
+    drawGoldSeal(ctx, centerSealX, sigLineY - 25);
+
+    // Right: Principal Name & Signature (Dr. Mehta)
+    drawCalligraphicSignature(ctx, principalName, rightSigX, sigLineY - 22, 'PRINCIPAL');
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(rightSigX - 240, sigLineY);
+    ctx.lineTo(rightSigX + 240, sigLineY);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 31px Georgia, serif';
+    ctx.fillText(principalName, rightSigX, sigLineY + 46);
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 22px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(principalTitle, rightSigX, sigLineY + 82);
+    ctx.fillStyle = '#176B87';
+    ctx.font = 'bold 18px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('HEAD OF INSTITUTION', rightSigX, sigLineY + 114);
+
+    // 8. Bottom Verification Footer
+    ctx.fillStyle = '#64748B';
+    ctx.font = '600 20px "Courier New", monospace';
+    ctx.fillText(
+      `CREDENTIAL ID: ${credentialId}  •  STUDENT ID: ${studentId}  •  AUTHENTICATED BY CASPA HONORS REGISTRY`,
+      width / 2,
+      1702
+    );
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
+    const base64Part = dataUrl.split(',')[1];
+    if (base64Part) {
+      const binaryStr = atob(base64Part);
+      const jpegBytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) {
+        jpegBytes[i] = binaryStr.charCodeAt(i);
+      }
+      const pdfBlob = buildImagePdfBlob(jpegBytes, width, height, 792, 612);
+      triggerBlobDownload(pdfBlob, `Certificate_${title}_${studentName}.pdf`);
+      return;
+    }
+  }
+
+  // Fallback portrait PDF vector stream if canvas is unavailable
   const commands: string[] = [];
-
-  // Outer Decorative Navy Border
   commands.push('0.08 0.16 0.30 RG 4 w 28 28 556 736 re S');
-  // Inner Gold/Amber Border
   commands.push('0.85 0.65 0.13 RG 1.5 w 36 36 540 720 re S');
-
-  // Top Header Banner
   commands.push('0.09 0.42 0.53 rg 36 666 540 90 re f');
-  commands.push('BT /F2 18 Tf 1 1 1 rg 125 720 Td (CASPA INTERNATIONAL ACADEMY) Tj ET');
-  commands.push('BT /F1 10 Tf 0.90 0.96 0.98 rg 165 700 Td (OFFICIAL ACADEMIC & CO-CURRICULAR HONORS BOARD) Tj ET');
-  commands.push(`BT /F2 9 Tf 0.98 0.84 0.35 rg 215 680 Td (${sanitizePdfText(`CREDENTIAL ID: ${credentialId}`)}) Tj ET`);
-
-  // Certificate Title
+  commands.push(`BT /F2 18 Tf 1 1 1 rg 125 720 Td (${sanitizePdfText(schoolName)}) Tj ET`);
+  commands.push(`BT /F2 9 Tf 0.98 0.84 0.35 rg 170 680 Td (${sanitizePdfText(`CERTIFICATE ID: ${credentialId}  |  STUDENT ID: ${studentId}`)}) Tj ET`);
   commands.push('BT /F2 24 Tf 0.08 0.16 0.30 rg 110 605 Td (CERTIFICATE OF ACHIEVEMENT) Tj ET');
-  commands.push('0.85 0.65 0.13 rg 186 592 240 2.5 re f');
-
-  commands.push('BT /F1 12 Tf 0.35 0.42 0.50 rg 195 555 Td (This official credential is proudly presented to) Tj ET');
-
-  // Student Name Highlight
-  commands.push(`BT /F2 26 Tf 0.09 0.42 0.53 rg 175 510 Td (${sanitizePdfText(studentName.toUpperCase())}) Tj ET`);
-  commands.push(`BT /F1 11 Tf 0.35 0.42 0.50 rg 235 488 Td (${sanitizePdfText(`Student Roll & Class: ${grade}`)}) Tj ET`);
-
-  // Achievement Box
-  commands.push('0.96 0.98 0.99 rg 70 355 472 108 re f');
-  commands.push('0.80 0.87 0.92 RG 1 w 70 355 472 108 re S');
-
-  commands.push('BT /F1 11 Tf 0.30 0.36 0.44 rg 90 440 Td (In recognition of outstanding distinction and verified performance in:) Tj ET');
+  commands.push(`BT /F2 24 Tf 0.09 0.42 0.53 rg 160 510 Td (${sanitizePdfText(studentName.toUpperCase())}) Tj ET`);
+  commands.push(`BT /F1 11 Tf 0.35 0.42 0.50 rg 190 486 Td (${sanitizePdfText(`Class: ${grade} | ID: ${studentId}`)}) Tj ET`);
   commands.push(`BT /F2 16 Tf 0.08 0.16 0.30 rg 90 412 Td (${sanitizePdfText(title)}) Tj ET`);
-  commands.push(`BT /F1 11 Tf 0.15 0.25 0.35 rg 90 390 Td (${sanitizePdfText(subtitle)}) Tj ET`);
-  commands.push(
-    `BT /F2 11 Tf 0.09 0.42 0.53 rg 90 368 Td (${sanitizePdfText(
-      `Distinction / Standing: ${ranking}   |   Category: ${category}   |   Session: ${awardYear}`
-    )}) Tj ET`
-  );
-
-  // Verification Badge Box
-  commands.push('0.93 0.98 0.95 rg 156 275 300 46 re f');
-  commands.push('0.16 0.65 0.42 RG 1 w 156 275 300 46 re S');
-  commands.push('BT /F2 11 Tf 0.08 0.48 0.28 rg 195 301 Td (VERIFIED DIGITAL INSTITUTIONAL CREDENTIAL) Tj ET');
-  commands.push('BT /F1 9 Tf 0.20 0.45 0.32 rg 182 285 Td (Authenticated by CASPA Examination & Honors Registry) Tj ET');
-
-  // Signatures
+  commands.push(`BT /F1 11 Tf 0.15 0.25 0.35 rg 90 388 Td (${sanitizePdfText(subtitle)}) Tj ET`);
+  commands.push(`BT /F2 11 Tf 0.09 0.42 0.53 rg 90 364 Td (${sanitizePdfText(`${ranking} | ${category} | ${awardYear}`)}) Tj ET`);
   commands.push('0.40 0.45 0.52 RG 1 w 80 155 180 0 re S');
-  commands.push('BT /F2 11 Tf 0.08 0.16 0.30 rg 115 138 Td (Dr. Arthur Pendelton) Tj ET');
-  commands.push('BT /F1 9 Tf 0.40 0.45 0.52 rg 122 124 Td (Principal & Head of Institution) Tj ET');
-
+  commands.push(`BT /F2 11 Tf 0.08 0.16 0.30 rg 100 138 Td (${sanitizePdfText(teacherName)}) Tj ET`);
+  commands.push(`BT /F1 9 Tf 0.40 0.45 0.52 rg 100 124 Td (${sanitizePdfText(teacherTitle)}) Tj ET`);
   commands.push('0.40 0.45 0.52 RG 1 w 352 155 180 0 re S');
-  commands.push('BT /F2 11 Tf 0.08 0.16 0.30 rg 388 138 Td (Prof. Eleanor Vance-Sterling) Tj ET');
-  commands.push('BT /F1 9 Tf 0.40 0.45 0.52 rg 392 124 Td (Dean of Academic Excellence) Tj ET');
-
-  // Footer
-  commands.push(
-    `BT /F1 8 Tf 0.45 0.50 0.58 rg 135 60 Td (${sanitizePdfText(
-      `Issued by CASPA Academic Portal • Verification Code: ${credentialId} • Official Copy`
-    )}) Tj ET`
-  );
+  commands.push(`BT /F2 11 Tf 0.08 0.16 0.30 rg 390 138 Td (${sanitizePdfText(principalName)}) Tj ET`);
+  commands.push(`BT /F1 9 Tf 0.40 0.45 0.52 rg 382 124 Td (${sanitizePdfText(principalTitle)}) Tj ET`);
 
   const blob = buildPdfBlob(commands.join('\n'));
   triggerBlobDownload(blob, `Certificate_${title}_${studentName}.pdf`);
@@ -425,36 +1019,482 @@ export interface SubjectMarkRow {
   feedback: string;
 }
 
-export const downloadReportCardPdf = (
+export interface ReportCardOptions {
+  studentId?: string;
+  className?: string;
+  division?: string;
+  rollNo?: string | number;
+  classTeacherName?: string;
+  principalName?: string;
+  schoolName?: string;
+  academicYear?: string;
+  termLabel?: string;
+  attendancePercent?: string;
+  gpa?: string;
+  rank?: string;
+  reportCardId?: string;
+  issuedDate?: string;
+  guardianName?: string;
+}
+
+const parseClassAndDivision = (
+  gradeStr: string,
+  explicitClass?: string,
+  explicitDivision?: string
+): { className: string; division: string } => {
+  if (explicitClass && explicitDivision) {
+    return { className: explicitClass, division: explicitDivision };
+  }
+  const numMatch = gradeStr.match(/(?:Grade|Class)?\s*(\d{1,2})/i);
+  const className = explicitClass || (numMatch ? `Grade ${numMatch[1]}` : gradeStr.split('•')[0].trim());
+  const divMatch =
+    gradeStr.match(/Division\s*[:\-]?\s*([A-Za-z]+)/i) ||
+    gradeStr.match(/\b\d{1,2}\s*[-\s]?\s*([A-Za-z]+)\b/);
+  const division = explicitDivision || (divMatch ? divMatch[1].toUpperCase() : 'B');
+  return { className, division };
+};
+
+export const downloadReportCardPdf = async (
   studentName: string,
   grade: string,
-  subjectMarks: SubjectMarkRow[]
-): void => {
+  subjectMarks: SubjectMarkRow[],
+  options: ReportCardOptions = {}
+): Promise<void> => {
+  const { className, division } = parseClassAndDivision(
+    grade,
+    options.className,
+    options.division
+  );
+
+  const rollMatch = grade.match(/Roll\s*(?:No\.?)?\s*[:#]?\s*(\d+)/i);
+  const rollNo = options.rollNo ?? (rollMatch ? rollMatch[1] : '14');
+  const studentId = options.studentId || `CASPA-2026-${String(rollNo).padStart(4, '0')}`;
+  const classTeacherName = options.classTeacherName || 'Mrs. Eleanor Oswald';
+  const principalName = options.principalName || 'Dr. Mehta';
+  const schoolName = options.schoolName || 'CASPA INTERNATIONAL ACADEMY';
+  const academicYear = options.academicYear || '2025 – 2026';
+  const termLabel = options.termLabel || 'Term 2 / Fall Semester Examination';
+  const attendancePercent = options.attendancePercent || '96.8%';
+  const gpa = options.gpa || '3.90 / 4.00';
+  const rank = options.rank || '#2 in Class';
+  const issuedDate = options.issuedDate || 'Dec 11, 2026';
+  const guardianName = options.guardianName || 'Registered Parent / Guardian';
+  const reportCardId =
+    options.reportCardId ||
+    `CASPA-RC-2026-${String(rollNo).padStart(2, '0')}-${division}`;
+
+  const totalObtained = subjectMarks.reduce((sum, r) => sum + r.score, 0);
+  const totalMax = subjectMarks.reduce((sum, r) => sum + r.total, 0) || 100;
+  const aggregatePct = ((totalObtained / totalMax) * 100).toFixed(1);
+  const overallGrade =
+    Number(aggregatePct) >= 90
+      ? 'A+ (DISTINCTION)'
+      : Number(aggregatePct) >= 80
+      ? 'A (FIRST CLASS)'
+      : Number(aggregatePct) >= 70
+      ? 'B+ (MERIT)'
+      : 'B (PASS)';
+
+  // High-DPI US Letter Portrait (612x792 pt @ 3x = 1836x2376 px)
+  const width = 1836;
+  const height = 2376;
+  const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  const ctx = canvas ? canvas.getContext('2d') : null;
+
+  if (canvas && ctx) {
+    canvas.width = width;
+    canvas.height = height;
+
+    const logoImg = await loadImageWithTimeout('/assets/aistudio/caspa_logo_7f187f6a.png');
+
+    // 1. Crisp Official Ivory/White Paper Background
+    ctx.fillStyle = '#FDFBF7';
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle Center Crest Watermark
+    if (logoImg) {
+      ctx.save();
+      ctx.globalAlpha = 0.045;
+      ctx.drawImage(logoImg, width / 2 - 340, height / 2 - 220, 680, 680);
+      ctx.restore();
+    }
+
+    // 2. Formal Double Borders (Navy + Antique Gold)
+    ctx.strokeStyle = '#0E2C48';
+    ctx.lineWidth = 18;
+    ctx.strokeRect(42, 42, width - 84, height - 84);
+
+    ctx.strokeStyle = '#C89E2B';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(66, 66, width - 132, height - 132);
+
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(80, 80, width - 160, height - 160);
+
+    // 3. Top Header Band (Logo Above School Name)
+    ctx.fillStyle = '#0E2C48';
+    ctx.fillRect(80, 80, width - 160, 352);
+
+    // Gold Accent Trim under header
+    ctx.fillStyle = '#C89E2B';
+    ctx.fillRect(80, 432, width - 160, 8);
+
+    // Top-left & Top-right Document IDs inside header
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = 'bold 20px "Helvetica Neue", Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`REPORT ID: ${reportCardId}`, 114, 122);
+    ctx.textAlign = 'right';
+    ctx.fillText(`ISSUED: ${issuedDate.toUpperCase()}`, width - 114, 122);
+
+    // Circular White Emblem with School Logo Above School Name
+    const logoY = 178;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(width / 2, logoY, 74, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#C89E2B';
+    ctx.stroke();
+
+    if (logoImg) {
+      ctx.beginPath();
+      ctx.arc(width / 2, logoY, 68, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(logoImg, width / 2 - 66, logoY - 66, 132, 132);
+    } else {
+      ctx.fillStyle = '#0E2C48';
+      ctx.font = 'bold 34px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('CASPA', width / 2, logoY + 12);
+    }
+    ctx.restore();
+
+    // School Name directly below Logo
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 48px Georgia, "Times New Roman", serif';
+    ctx.fillText(schoolName.toUpperCase(), width / 2, 306);
+
+    ctx.fillStyle = '#CBD5E1';
+    ctx.font = '600 20px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(
+      'CASPA CENTRAL CAMPUS (MAIN)  •  AFFILIATED TO CENTRAL ACADEMIC & EXAMINATION BOARD  •  EST. 1998',
+      width / 2,
+      342
+    );
+
+    // Report Card Banner Strip
+    ctx.fillStyle = '#176B87';
+    ctx.fillRect(280, 366, width - 560, 48);
+    ctx.strokeStyle = '#C89E2B';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(280, 366, width - 560, 48);
+    ctx.fillStyle = '#FCE8A6';
+    ctx.font = 'bold 24px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(`OFFICIAL ACADEMIC REPORT CARD  •  ${academicYear}`, width / 2, 398);
+
+    // Term sub-header strip
+    ctx.fillStyle = '#F1F5F9';
+    ctx.fillRect(108, 462, width - 216, 46);
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 22px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(
+      `${termLabel.toUpperCase()}   |   STREAM: SENIOR SECONDARY & HONORS`,
+      width / 2,
+      493
+    );
+
+    // 4. Student Profile Metadata Box (Explicitly showing Class & Division A/B/C)
+    const boxX = 108;
+    const boxY = 532;
+    const boxW = width - 216;
+    const boxH = 216;
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(boxX, boxY, boxW, boxH);
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+    // Left accent bar
+    ctx.fillStyle = '#176B87';
+    ctx.fillRect(boxX, boxY, 10, boxH);
+
+    const drawField = (label: string, value: string, fx: number, fy: number, highlight = false) => {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#64748B';
+      ctx.font = 'bold 18px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillText(label.toUpperCase(), fx, fy);
+      ctx.fillStyle = highlight ? '#125870' : '#0E2C48';
+      ctx.font = highlight
+        ? 'bold 27px Georgia, serif'
+        : 'bold 24px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillText(value, fx, fy + 33);
+    };
+
+    // Row 1 inside Student Card
+    drawField('Student Full Name', studentName, boxX + 36, boxY + 42, true);
+    drawField('Student Admission ID', studentId, boxX + 590, boxY + 42);
+    drawField('Class & Division', `${className}  —  Division ${division}`, boxX + 1090, boxY + 42, true);
+
+    // Divider between rows
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(boxX + 32, boxY + 106);
+    ctx.lineTo(boxX + boxW - 32, boxY + 106);
+    ctx.stroke();
+
+    // Row 2 inside Student Card
+    drawField('Roll Number', `Roll No. ${rollNo}`, boxX + 36, boxY + 144);
+    drawField('Class Teacher', classTeacherName, boxX + 340, boxY + 144);
+    drawField('Parent / Guardian', guardianName, boxX + 780, boxY + 144);
+    drawField('Attendance', attendancePercent, boxX + 1290, boxY + 144);
+
+    // 5. Subject Marks & Evaluation Table
+    const tableX = 108;
+    let tableY = 782;
+    const tableW = width - 216;
+
+    // Column X offsets
+    const colSubject = tableX + 26;
+    const colTeacher = tableX + 430;
+    const colMax = tableX + 820;
+    const colScore = tableX + 985;
+    const colPct = tableX + 1155;
+    const colGrade = tableX + 1340;
+    const colStatus = tableX + 1475;
+
+    // Table Header Bar
+    ctx.fillStyle = '#0E2C48';
+    ctx.fillRect(tableX, tableY, tableW, 56);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 20px "Helvetica Neue", Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('SUBJECT', colSubject, tableY + 36);
+    ctx.fillText('SUBJECT TEACHER', colTeacher, tableY + 36);
+    ctx.fillText('MAX', colMax, tableY + 36);
+    ctx.fillText('MARKS', colScore, tableY + 36);
+    ctx.fillText('PERCENT', colPct, tableY + 36);
+    ctx.fillText('GRADE', colGrade, tableY + 36);
+    ctx.fillText('STATUS', colStatus, tableY + 36);
+
+    tableY += 56;
+    const rowH = 122;
+
+    subjectMarks.forEach((row, idx) => {
+      ctx.fillStyle = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC';
+      ctx.fillRect(tableX, tableY, tableW, rowH);
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(tableX, tableY, tableW, rowH);
+
+      const pct = ((row.score / (row.total || 100)) * 100).toFixed(0);
+
+      // Primary row text
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0E2C48';
+      ctx.font = 'bold 24px Georgia, serif';
+      ctx.fillText(row.subject, colSubject, tableY + 46);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 22px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillText(row.teacher, colTeacher, tableY + 46);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 22px "Courier New", monospace';
+      ctx.fillText(String(row.total), colMax + 10, tableY + 46);
+
+      ctx.fillStyle = '#0E2C48';
+      ctx.font = 'bold 25px "Courier New", monospace';
+      ctx.fillText(String(row.score), colScore + 12, tableY + 46);
+
+      ctx.fillStyle = '#176B87';
+      ctx.font = 'bold 23px "Courier New", monospace';
+      ctx.fillText(`${pct}%`, colPct + 14, tableY + 46);
+
+      // Grade pill
+      ctx.fillStyle = '#E0F2FE';
+      ctx.fillRect(colGrade, tableY + 18, 86, 40);
+      ctx.strokeStyle = '#7DD3FC';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(colGrade, tableY + 18, 86, 40);
+      ctx.fillStyle = '#0369A1';
+      ctx.font = 'bold 22px "Helvetica Neue", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(row.grade, colGrade + 43, tableY + 46);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#047857';
+      ctx.font = 'bold 20px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillText('PASS', colStatus, tableY + 46);
+
+      // Teacher Evaluation Remark Sub-line
+      ctx.fillStyle = '#64748B';
+      ctx.font = 'italic 20px Georgia, serif';
+      ctx.fillText(`Faculty Remark: "${row.feedback}"`, colSubject, tableY + 92);
+
+      tableY += rowH;
+    });
+
+    // 6. Grand Total & Result Strip
+    ctx.fillStyle = '#EFF6FF';
+    ctx.fillRect(tableX, tableY, tableW, 82);
+    ctx.strokeStyle = '#0E2C48';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(tableX, tableY, tableW, 82);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 23px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(`GRAND TOTAL: ${totalObtained} / ${totalMax}`, tableX + 26, tableY + 50);
+    ctx.fillStyle = '#176B87';
+    ctx.fillText(`AGGREGATE: ${aggregatePct}%`, tableX + 410, tableY + 50);
+    ctx.fillText(`GPA: ${gpa}  (${rank})`, tableX + 730, tableY + 50);
+    ctx.fillStyle = '#047857';
+    ctx.fillText(`RESULT: ${overallGrade}`, tableX + 1140, tableY + 50);
+
+    // 7. Co-Scholastic Remarks & Official Grading Scale Key
+    const remarkBoxY = tableY + 110;
+    const leftBoxW = 940;
+    const rightBoxW = tableW - leftBoxW - 30;
+
+    // Left: Class Teacher General Remark & Conduct
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(tableX, remarkBoxY, leftBoxW, 185);
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(tableX, remarkBoxY, leftBoxW, 185);
+
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 20px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('CLASS TEACHER OBSERVATION & CO-SCHOLASTIC STANDING', tableX + 24, remarkBoxY + 38);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = '21px Georgia, serif';
+    ctx.fillText(
+      `• Conduct & Discipline: Exemplary (A+)   •   Class Participation: Outstanding`,
+      tableX + 24,
+      remarkBoxY + 80
+    );
+    ctx.fillText(
+      `• Remarks (${className} Div. ${division}): "${studentName.split(' ')[0]} has demonstrated remarkable analytical rigor`,
+      tableX + 24,
+      remarkBoxY + 120
+    );
+    ctx.fillText(
+      `  and consistent excellence across Term 2 assessments. Promoted / Distinction Standing."`,
+      tableX + 24,
+      remarkBoxY + 154
+    );
+
+    // Right: Grading Scale Legend
+    const legendX = tableX + leftBoxW + 30;
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(legendX, remarkBoxY, rightBoxW, 185);
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(legendX, remarkBoxY, rightBoxW, 185);
+
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 20px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('INSTITUTIONAL GRADING SCALE', legendX + 24, remarkBoxY + 38);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = '600 19px "Courier New", monospace';
+    ctx.fillText('A+ : 95% – 100%   (Distinction)', legendX + 24, remarkBoxY + 76);
+    ctx.fillText('A  : 85% – 94%    (Exemplary)', legendX + 24, remarkBoxY + 106);
+    ctx.fillText('B+ : 75% – 84%    (Merit)', legendX + 24, remarkBoxY + 136);
+    ctx.fillText('B  : 60% – 74%    (Proficient)', legendX + 24, remarkBoxY + 166);
+
+    // 8. Official Signatories & Gold Seal Row
+    const sigY = 2050;
+    const leftSigX = 365;
+    const centerSealX = width / 2;
+    const rightSigX = width - 365;
+
+    // Class Teacher Signature (Left)
+    drawCalligraphicSignature(ctx, classTeacherName, leftSigX, sigY - 18, 'TEACHER');
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(leftSigX - 210, sigY);
+    ctx.lineTo(leftSigX + 210, sigY);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 28px Georgia, serif';
+    ctx.fillText(classTeacherName, leftSigX, sigY + 42);
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 20px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(`Class Teacher • ${className} (Div. ${division})`, leftSigX, sigY + 74);
+    ctx.fillStyle = '#176B87';
+    ctx.font = 'bold 17px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('VERIFIED CLASS TEACHER SIGNATURE', leftSigX, sigY + 102);
+
+    // Official School Seal (Center)
+    drawGoldSeal(ctx, centerSealX, sigY - 22);
+
+    // Principal Signature (Right)
+    drawCalligraphicSignature(ctx, principalName, rightSigX, sigY - 18, 'PRINCIPAL');
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(rightSigX - 210, sigY);
+    ctx.lineTo(rightSigX + 210, sigY);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 28px Georgia, serif';
+    ctx.fillText(principalName, rightSigX, sigY + 42);
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 20px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('Principal & Executive Head', rightSigX, sigY + 74);
+    ctx.fillStyle = '#176B87';
+    ctx.font = 'bold 17px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('CASPA INTERNATIONAL ACADEMY', rightSigX, sigY + 102);
+
+    // 9. Bottom Verification Strip
+    ctx.fillStyle = '#64748B';
+    ctx.font = '600 18px "Courier New", monospace';
+    ctx.fillText(
+      `OFFICIAL REPORT CARD ID: ${reportCardId}  •  STUDENT ID: ${studentId}  •  ${className.toUpperCase()} DIV ${division}  •  CONTROLLER OF EXAMINATIONS`,
+      width / 2,
+      2252
+    );
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
+    const base64Part = dataUrl.split(',')[1];
+    if (base64Part) {
+      const binaryStr = atob(base64Part);
+      const jpegBytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) {
+        jpegBytes[i] = binaryStr.charCodeAt(i);
+      }
+      const pdfBlob = buildImagePdfBlob(jpegBytes, width, height, 612, 792);
+      triggerBlobDownload(pdfBlob, `Official_Report_Card_${className}_Div_${division}_${studentName}.pdf`);
+      return;
+    }
+  }
+
+  // Pure PDF vector fallback
   const commands: string[] = [];
-
-  // Banner
   commands.push('0.09 0.42 0.53 rg 36 700 540 58 re f');
-  commands.push('BT /F2 16 Tf 1 1 1 rg 48 734 Td (CASPA ACADEMY - OFFICIAL ACADEMIC REPORT CARD) Tj ET');
-  commands.push('BT /F1 10 Tf 0.90 0.96 0.98 rg 48 714 Td (Fall Term Examination & Coursework Evaluation  |  Academic Year 2025-2026) Tj ET');
+  commands.push(`BT /F2 16 Tf 1 1 1 rg 48 734 Td (${sanitizePdfText(`${schoolName} - OFFICIAL REPORT CARD`)}) Tj ET`);
+  commands.push(`BT /F1 10 Tf 0.90 0.96 0.98 rg 48 714 Td (${sanitizePdfText(`${termLabel} | ${academicYear} | ID: ${reportCardId}`)}) Tj ET`);
+  commands.push('0.95 0.97 0.98 rg 36 632 540 56 re f');
+  commands.push('0.82 0.86 0.90 RG 1 w 36 632 540 56 re S');
+  commands.push(`BT /F2 11 Tf 0.08 0.16 0.30 rg 48 668 Td (${sanitizePdfText(`Student: ${studentName} (${studentId})`)}) Tj ET`);
+  commands.push(`BT /F1 10 Tf 0.25 0.32 0.42 rg 48 648 Td (${sanitizePdfText(`Class: ${className} | Division: ${division} | Roll No.: ${rollNo}`)}) Tj ET`);
+  commands.push(`BT /F2 11 Tf 0.08 0.48 0.28 rg 340 668 Td (${sanitizePdfText(`GPA: ${gpa} (${rank})`)}) Tj ET`);
+  commands.push(`BT /F2 10 Tf 0.09 0.42 0.53 rg 340 648 Td (${sanitizePdfText(`Total: ${totalObtained}/${totalMax} (${aggregatePct}%)`)}) Tj ET`);
 
-  // Student Summary Box
-  commands.push('0.95 0.97 0.98 rg 36 640 540 48 re f');
-  commands.push('0.82 0.86 0.90 RG 1 w 36 640 540 48 re S');
-  commands.push(`BT /F2 11 Tf 0.08 0.16 0.30 rg 48 668 Td (${sanitizePdfText(`Student Name: ${studentName}`)}) Tj ET`);
-  commands.push(`BT /F1 10 Tf 0.25 0.32 0.42 rg 48 650 Td (${sanitizePdfText(`Class / Roll: ${grade}`)}) Tj ET`);
-  commands.push('BT /F2 11 Tf 0.08 0.48 0.28 rg 340 668 Td (Cumulative GPA: 3.90 / 4.00  (Rank #2)) Tj ET');
-  commands.push('BT /F2 10 Tf 0.09 0.42 0.53 rg 340 650 Td (Aggregate Score: 95.6%  |  Result: DISTINCTION) Tj ET');
-
-  // Table Header
-  let y = 605;
-  commands.push('0.08 0.16 0.30 rg 36 598 540 24 re f');
-  commands.push('BT /F2 10 Tf 1 1 1 rg 46 606 Td (SUBJECT) Tj ET');
-  commands.push('BT /F2 10 Tf 1 1 1 rg 185 606 Td (INSTRUCTOR) Tj ET');
-  commands.push('BT /F2 10 Tf 1 1 1 rg 305 606 Td (SCORE) Tj ET');
-  commands.push('BT /F2 10 Tf 1 1 1 rg 370 606 Td (GRADE) Tj ET');
-  commands.push('BT /F2 10 Tf 1 1 1 rg 425 606 Td (REMARKS) Tj ET');
-
-  y = 574;
+  let y = 574;
   for (const row of subjectMarks) {
     commands.push('0.90 0.92 0.95 RG 0.7 w 36 ' + (y - 12) + ' 540 36 re S');
     commands.push(`BT /F2 10 Tf 0.08 0.16 0.30 rg 46 ${y + 6} Td (${sanitizePdfText(row.subject)}) Tj ET`);
@@ -465,14 +1505,15 @@ export const downloadReportCardPdf = (
     y -= 42;
   }
 
-  commands.push(
-    `BT /F1 9 Tf 0.35 0.40 0.48 rg 36 90 Td (${sanitizePdfText(
-      `Official Transcript generated for ${studentName} • Verified by Controller of Examinations, CASPA Academy.`
-    )}) Tj ET`
-  );
+  commands.push('0.40 0.45 0.52 RG 1 w 60 130 160 0 re S');
+  commands.push(`BT /F2 10 Tf 0.08 0.16 0.30 rg 65 114 Td (${sanitizePdfText(classTeacherName)}) Tj ET`);
+  commands.push(`BT /F1 8 Tf 0.40 0.45 0.52 rg 65 102 Td (${sanitizePdfText(`Class Teacher (${className} Div. ${division})`)}) Tj ET`);
+  commands.push('0.40 0.45 0.52 RG 1 w 380 130 160 0 re S');
+  commands.push(`BT /F2 10 Tf 0.08 0.16 0.30 rg 410 114 Td (${sanitizePdfText(principalName)}) Tj ET`);
+  commands.push('BT /F1 8 Tf 0.40 0.45 0.52 rg 390 102 Td (Principal & Executive Head) Tj ET');
 
   const blob = buildPdfBlob(commands.join('\n'));
-  triggerBlobDownload(blob, `Official_Report_Card_${studentName}.pdf`);
+  triggerBlobDownload(blob, `Official_Report_Card_${className}_Div_${division}_${studentName}.pdf`);
 };
 
 export const downloadStudyMaterialPdf = (params: {
@@ -652,56 +1693,633 @@ export interface StaffPayrollSlipParams {
   department: string;
   salaryGrade: string;
   monthlySalaryFormatted: string;
+  monthlySalaryNumeric?: number;
   bankName: string;
   accountNumberMasked: string;
   ifscCode: string;
+  branchName?: string;
+  accountType?: string;
+  micrCode?: string;
+  panNumber?: string;
+  uanNumber?: string;
+  paidDays?: number;
+  lopDays?: number;
   monthYear: string;
   status: string;
   utrNumber?: string;
   disbursedAt?: string;
 }
 
-export const downloadStaffPayrollSlipPdf = (params: StaffPayrollSlipParams): void => {
+const formatInrNumber = (amount: number): string => {
+  return Math.round(amount).toLocaleString('en-IN');
+};
+
+const numberToIndianWords = (num: number): string => {
+  const n = Math.round(num);
+  if (n <= 0) return 'Zero Only';
+  const ones = [
+    '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+    'Seventeen', 'Eighteen', 'Nineteen',
+  ];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  const twoDigits = (x: number): string => {
+    if (x < 20) return ones[x];
+    return `${tens[Math.floor(x / 10)]}${x % 10 ? ' ' + ones[x % 10] : ''}`;
+  };
+
+  const threeDigits = (x: number): string => {
+    if (x === 0) return '';
+    const h = Math.floor(x / 100);
+    const rem = x % 100;
+    return `${h ? ones[h] + ' Hundred' : ''}${h && rem ? ' ' : ''}${rem ? twoDigits(rem) : ''}`;
+  };
+
+  const crore = Math.floor(n / 10000000);
+  const lakh = Math.floor((n % 10000000) / 100000);
+  const thousand = Math.floor((n % 100000) / 1000);
+  const rest = n % 1000;
+
+  const parts: string[] = [];
+  if (crore) parts.push(`${twoDigits(crore)} Crore`);
+  if (lakh) parts.push(`${twoDigits(lakh)} Lakh`);
+  if (thousand) parts.push(`${twoDigits(thousand)} Thousand`);
+  if (rest) parts.push(threeDigits(rest));
+
+  return `Rupees ${parts.join(' ')} Only`;
+};
+
+const getBankMetadataDefaults = (bankName: string, ifscCode: string, employeeId: string) => {
+  const b = bankName.toLowerCase();
+  const branchMap: Record<string, { branch: string; micr: string; clearingCode: string }> = {
+    hdfc: {
+      branch: 'Koramangala Corporate Banking Branch, Bengaluru - 560034',
+      micr: '560240012',
+      clearingCode: 'HDFC-RBI-NEFT-01',
+    },
+    icici: {
+      branch: 'M.G. Road Institutional Treasury Branch, Bengaluru - 560001',
+      micr: '560229004',
+      clearingCode: 'ICIC-RBI-NEFT-04',
+    },
+    state: {
+      branch: 'Indiranagar Main Treasury Branch, Bengaluru - 560038',
+      micr: '560002019',
+      clearingCode: 'SBIN-RBI-NEFT-09',
+    },
+    axis: {
+      branch: 'Residency Road Priority Banking Branch, Bengaluru - 560025',
+      micr: '560211008',
+      clearingCode: 'UTIB-RBI-NEFT-11',
+    },
+    kotak: {
+      branch: 'Lavelle Road Corporate Branch, Bengaluru - 560001',
+      micr: '560485003',
+      clearingCode: 'KKBK-RBI-NEFT-07',
+    },
+  };
+
+  const matchedKey = Object.keys(branchMap).find((k) => b.includes(k));
+  const bankMeta = matchedKey
+    ? branchMap[matchedKey]
+    : {
+        branch: `${bankName} Main Clearing Branch`,
+        micr: '560000018',
+        clearingCode: `${ifscCode.slice(0, 4)}-NEFT`,
+      };
+
+  const hash = employeeId.split('').reduce((acc, ch, i) => acc + ch.charCodeAt(0) * (i + 7), 101);
+  const panSuffix = String(1000 + (hash % 8999));
+  const uan = `1009${String(40000000 + (hash * 7919) % 59999999)}`;
+
+  return {
+    branch: bankMeta.branch,
+    micr: bankMeta.micr,
+    clearingCode: bankMeta.clearingCode,
+    pan: `AAJCP${panSuffix}K`,
+    uan,
+  };
+};
+
+const drawBankClearingStamp = (
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  bankName: string,
+  isPaid: boolean
+) => {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.12);
+
+  const primary = isPaid ? '#047857' : '#B45309';
+  const fillBg = isPaid ? 'rgba(16, 185, 129, 0.08)' : 'rgba(245, 158, 11, 0.08)';
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 96, 0, Math.PI * 2);
+  ctx.fillStyle = fillBg;
+  ctx.fill();
+  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = primary;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 82, 0, Math.PI * 2);
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = primary;
+  ctx.stroke();
+
+  ctx.fillStyle = primary;
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 15px "Helvetica Neue", Arial, sans-serif';
+  ctx.fillText(bankName.toUpperCase().slice(0, 18), 0, -40);
+
+  ctx.font = 'bold 21px "Helvetica Neue", Arial, sans-serif';
+  ctx.fillText(isPaid ? 'NEFT CREDITED' : 'BANK QUEUED', 0, 6);
+
+  ctx.font = 'bold 14px "Courier New", monospace';
+  ctx.fillText(isPaid ? 'VERIFIED CLEARING' : 'BATCH SCHEDULED', 0, 34);
+
+  ctx.font = 'bold 13px "Helvetica Neue", Arial, sans-serif';
+  ctx.fillText('★ CORPORATE PAY ★', 0, 56);
+
+  ctx.restore();
+};
+
+export const downloadStaffPayrollSlipPdf = async (params: StaffPayrollSlipParams): Promise<void> => {
+  const numericDigits = Number(params.monthlySalaryFormatted.replace(/[^0-9]/g, ''));
+  const netPay = params.monthlySalaryNumeric && params.monthlySalaryNumeric > 0
+    ? params.monthlySalaryNumeric
+    : numericDigits > 0
+    ? numericDigits
+    : 125000;
+
+  const isPaid = params.status === 'PAID_TO_BANK';
+  const defaults = getBankMetadataDefaults(params.bankName, params.ifscCode, params.employeeId);
+  const branchName = params.branchName || defaults.branch;
+  const accountType = params.accountType || 'Salary Savings Account (Corporate Mandate)';
+  const micrCode = params.micrCode || defaults.micr;
+  const panNumber = params.panNumber || defaults.pan;
+  const uanNumber = params.uanNumber || defaults.uan;
+  const paidDays = params.paidDays ?? 30;
+  const lopDays = params.lopDays ?? 0;
+
+  // Exact balanced salary breakup so Gross - Deductions === Net Credited Pay
+  const epfEmployee = 1800;
+  const profTax = 200;
+  const tdsTax = Math.round((netPay * 0.08) / 100) * 100;
+  const totalDeductions = epfEmployee + profTax + tdsTax;
+  const grossEarnings = netPay + totalDeductions;
+
+  const basicPay = Math.round((grossEarnings * 0.5) / 10) * 10;
+  const hraPay = Math.round((grossEarnings * 0.25) / 10) * 10;
+  const academicAllowance = Math.round((grossEarnings * 0.15) / 10) * 10;
+  const specialAllowance = grossEarnings - (basicPay + hraPay + academicAllowance);
+
+  const slipId = `BSLP-${params.employeeId}-${params.monthYear.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}`;
+  const utrDisplay = params.utrNumber || 'NEFT-BATCH-SCHEDULED';
+  const settlementTime = params.disbursedAt || 'Scheduled for Batch Release';
+  const amountWords = numberToIndianWords(netPay);
+
+  // High-DPI US Letter Portrait Canvas (612x792 pt @ 3x = 1836x2376 px)
+  const width = 1836;
+  const height = 2376;
+  const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  const ctx = canvas ? canvas.getContext('2d') : null;
+
+  if (canvas && ctx) {
+    canvas.width = width;
+    canvas.height = height;
+
+    const logoImg = await loadImageWithTimeout('/assets/aistudio/caspa_logo_7f187f6a.png');
+
+    // 1. Crisp Bank Security Paper Background
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(54, 54, width - 108, height - 108);
+
+    // Subtle Bank Microprint Watermark
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.rotate(-Math.PI / 12);
+    ctx.fillStyle = 'rgba(14, 44, 72, 0.024)';
+    ctx.font = 'bold 30px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    for (let wy = -1000; wy <= 1000; wy += 190) {
+      for (let wx = -1000; wx <= 1000; wx += 820) {
+        ctx.fillText(`${params.bankName.toUpperCase()} • CASPA SALARY REMITTANCE ADVICE`, wx, wy);
+      }
+    }
+    ctx.restore();
+
+    // Outer & Inner Security Border
+    ctx.strokeStyle = '#0E2C48';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(54, 54, width - 108, height - 108);
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(72, 72, width - 144, height - 144);
+
+    // 2. Top Institutional & Bank Header Band
+    ctx.fillStyle = '#0E2C48';
+    ctx.fillRect(72, 72, width - 144, 240);
+    ctx.fillStyle = '#176B87';
+    ctx.fillRect(72, 312, width - 144, 12);
+
+    // Left Logo Circle inside Bank Header
+    const logoCx = 176;
+    const logoCy = 192;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(logoCx, logoCy, 66, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#C89E2B';
+    ctx.stroke();
+
+    if (logoImg) {
+      ctx.beginPath();
+      ctx.arc(logoCx, logoCy, 60, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(logoImg, logoCx - 58, logoCy - 58, 116, 116);
+    } else {
+      ctx.fillStyle = '#0E2C48';
+      ctx.font = 'bold 28px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('CASPA', logoCx, logoCy + 10);
+    }
+    ctx.restore();
+
+    // School + Bank Advice Title
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 40px Georgia, serif';
+    ctx.fillText('CASPA INTERNATIONAL ACADEMY', 274, 156);
+
+    ctx.fillStyle = '#93C5FD';
+    ctx.font = 'bold 22px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('PAYROLL TREASURY & BANK SALARY REMITTANCE ADVICE (FORM-16B / NEFT SLIP)', 274, 198);
+
+    ctx.fillStyle = '#CBD5E1';
+    ctx.font = '19px "Courier New", monospace';
+    ctx.fillText(`SLIP REF: ${slipId}   |   PAY PERIOD: ${params.monthYear.toUpperCase()}`, 274, 236);
+    ctx.fillText(`CORPORATE REMITTER: CASPA BURSAR TREASURY • ${defaults.clearingCode}`, 274, 270);
+
+    // Top-Right Settlement Status Pill inside Header
+    ctx.fillStyle = isPaid ? '#065F46' : '#92400E';
+    ctx.fillRect(width - 420, 120, 312, 66);
+    ctx.strokeStyle = isPaid ? '#34D399' : '#FBBF24';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(width - 420, 120, 312, 66);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 22px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(isPaid ? '✓ CREDITED TO BANK' : '⏳ PENDING RELEASE', width - 264, 161);
+
+    // Helper for clean labeled fields
+    const drawCell = (
+      x: number,
+      y: number,
+      label: string,
+      value: string,
+      highlight = false,
+      mono = false
+    ) => {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#64748B';
+      ctx.font = 'bold 17px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillText(label.toUpperCase(), x, y);
+      ctx.fillStyle = highlight ? '#047857' : '#0E2C48';
+      ctx.font = mono
+        ? 'bold 22px "Courier New", monospace'
+        : 'bold 22px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillText(value, x, y + 30);
+    };
+
+    // 3. Section A: Employee & Statutory Particulars
+    const secAX = 104;
+    const secAY = 356;
+    const boxW = width - 208;
+
+    ctx.fillStyle = '#EFF6FF';
+    ctx.fillRect(secAX, secAY, boxW, 44);
+    ctx.strokeStyle = '#BFDBFE';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(secAX, secAY, boxW, 44);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 20px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('SECTION A  •  EMPLOYEE & STATUTORY PARTICULARS', secAX + 20, secAY + 29);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(secAX, secAY + 44, boxW, 210);
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(secAX, secAY + 44, boxW, 210);
+
+    drawCell(secAX + 24, secAY + 82, 'Employee / Faculty Name', params.staffName);
+    drawCell(secAX + 580, secAY + 82, 'Employee Code', params.employeeId, false, true);
+    drawCell(secAX + 980, secAY + 82, 'Department', params.department);
+    drawCell(secAX + 1320, secAY + 82, 'Pay Month', params.monthYear);
+
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(secAX + 20, secAY + 148);
+    ctx.lineTo(secAX + boxW - 20, secAY + 148);
+    ctx.stroke();
+
+    drawCell(secAX + 24, secAY + 182, 'Designation / Pay Grade', `${params.designation.slice(0, 34)} (${params.salaryGrade.split(' ')[0]} ${params.salaryGrade.split(' ')[1] || ''})`);
+    drawCell(secAX + 660, secAY + 182, 'Tax PAN Number', panNumber, false, true);
+    drawCell(secAX + 980, secAY + 182, 'EPF / UAN Number', uanNumber, false, true);
+    drawCell(secAX + 1320, secAY + 182, 'Paid Days / LOP', `${paidDays} Days  /  ${lopDays} LOP`);
+
+    // 4. Section B: Complete Banking & Remittance Advice (Looks like a real Bank Advice Slip)
+    const secBY = 636;
+    ctx.fillStyle = '#0E2C48';
+    ctx.fillRect(secAX, secBY, boxW, 44);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 20px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('SECTION B  •  BENEFICIARY BANKING & NEFT / RTGS REMITTANCE ADVICE', secAX + 20, secBY + 29);
+
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(secAX, secBY + 44, boxW, 290);
+    ctx.strokeStyle = '#0E2C48';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(secAX, secBY + 44, boxW, 290);
+
+    // Row 1: Beneficiary Bank, Account No, IFSC, MICR
+    drawCell(secAX + 24, secBY + 84, 'Beneficiary Bank Name', params.bankName);
+    drawCell(secAX + 480, secBY + 84, 'Beneficiary Account Number', params.accountNumberMasked, false, true);
+    drawCell(secAX + 960, secBY + 84, 'IFSC Code', params.ifscCode, false, true);
+    drawCell(secAX + 1300, secBY + 84, 'MICR Clearing Code', micrCode, false, true);
+
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(secAX + 20, secBY + 146);
+    ctx.lineTo(secAX + boxW - 20, secBY + 146);
+    ctx.stroke();
+
+    // Row 2: Branch, Account Type, Mode
+    drawCell(secAX + 24, secBY + 180, 'Beneficiary Bank Branch', branchName);
+    drawCell(secAX + 960, secBY + 180, 'Account Type', accountType);
+
+    ctx.beginPath();
+    ctx.moveTo(secAX + 20, secBY + 242);
+    ctx.lineTo(secAX + boxW - 20, secBY + 242);
+    ctx.stroke();
+
+    // Row 3: Remitter Account, Payment Mode, UTR Reference, Timestamp
+    drawCell(secAX + 24, secBY + 276, 'Remitting Corporate A/C', 'HDFC Treasury •••• 9901');
+    drawCell(secAX + 480, secBY + 276, 'Transfer Channel', 'RBI NEFT / Direct Mandate');
+    drawCell(secAX + 960, secBY + 276, 'UTR / Bank Reference No.', utrDisplay, isPaid, true);
+    drawCell(secAX + 1340, secBY + 276, 'Settlement Time', settlementTime.slice(0, 22));
+
+    // 5. Section C: Itemized Earnings & Statutory Deductions Table
+    const secCY = 1002;
+    const halfW = (boxW - 24) / 2;
+    const rightColX = secAX + halfW + 24;
+
+    // Left Header: EARNINGS
+    ctx.fillStyle = '#065F46';
+    ctx.fillRect(secAX, secCY, halfW, 48);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 20px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('EARNINGS HEAD', secAX + 22, secCY + 31);
+    ctx.textAlign = 'right';
+    ctx.fillText('AMOUNT (INR)', secAX + halfW - 22, secCY + 31);
+
+    // Right Header: DEDUCTIONS
+    ctx.fillStyle = '#991B1B';
+    ctx.fillRect(rightColX, secCY, halfW, 48);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('STATUTORY DEDUCTIONS', rightColX + 22, secCY + 31);
+    ctx.textAlign = 'right';
+    ctx.fillText('AMOUNT (INR)', rightColX + halfW - 22, secCY + 31);
+
+    const earningsRows = [
+      { label: 'Basic Salary (50% of Gross)', amount: basicPay },
+      { label: 'House Rent Allowance (HRA)', amount: hraPay },
+      { label: 'Academic & Teaching Allowance', amount: academicAllowance },
+      { label: 'Special & Conveyance Allowance', amount: specialAllowance },
+    ];
+
+    const deductionRows = [
+      { label: 'Employee Provident Fund (EPF)', amount: epfEmployee },
+      { label: 'Professional Tax (State Slab)', amount: profTax },
+      { label: 'Income Tax Deducted at Source (TDS)', amount: tdsTax },
+      { label: 'Other Advances / Loan Recovery', amount: 0 },
+    ];
+
+    let rowY = secCY + 48;
+    const rowH = 74;
+
+    for (let i = 0; i < 4; i++) {
+      const eRow = earningsRows[i];
+      const dRow = deductionRows[i];
+
+      // Left cell
+      ctx.fillStyle = i % 2 === 0 ? '#FFFFFF' : '#F8FAFC';
+      ctx.fillRect(secAX, rowY, halfW, rowH);
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(secAX, rowY, halfW, rowH);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#1E293B';
+      ctx.font = '600 21px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillText(eRow.label, secAX + 22, rowY + 44);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#0E2C48';
+      ctx.font = 'bold 23px "Courier New", monospace';
+      ctx.fillText(`Rs. ${formatInrNumber(eRow.amount)}.00`, secAX + halfW - 22, rowY + 44);
+
+      // Right cell
+      ctx.fillStyle = i % 2 === 0 ? '#FFFFFF' : '#F8FAFC';
+      ctx.fillRect(rightColX, rowY, halfW, rowH);
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.strokeRect(rightColX, rowY, halfW, rowH);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#1E293B';
+      ctx.font = '600 21px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillText(dRow.label, rightColX + 22, rowY + 44);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = dRow.amount > 0 ? '#991B1B' : '#64748B';
+      ctx.font = 'bold 23px "Courier New", monospace';
+      ctx.fillText(`Rs. ${formatInrNumber(dRow.amount)}.00`, rightColX + halfW - 22, rowY + 44);
+
+      rowY += rowH;
+    }
+
+    // Gross & Total Deductions Summary Row
+    ctx.fillStyle = '#ECFDF5';
+    ctx.fillRect(secAX, rowY, halfW, 64);
+    ctx.strokeStyle = '#059669';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(secAX, rowY, halfW, 64);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#065F46';
+    ctx.font = 'bold 21px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('TOTAL GROSS EARNINGS (A)', secAX + 22, rowY + 40);
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 24px "Courier New", monospace';
+    ctx.fillText(`Rs. ${formatInrNumber(grossEarnings)}.00`, secAX + halfW - 22, rowY + 40);
+
+    ctx.fillStyle = '#FEF2F2';
+    ctx.fillRect(rightColX, rowY, halfW, 64);
+    ctx.strokeStyle = '#DC2626';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(rightColX, rowY, halfW, 64);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#991B1B';
+    ctx.font = 'bold 21px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('TOTAL DEDUCTIONS (B)', rightColX + 22, rowY + 40);
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 24px "Courier New", monospace';
+    ctx.fillText(`Rs. ${formatInrNumber(totalDeductions)}.00`, rightColX + halfW - 22, rowY + 40);
+
+    // 6. Highlighted Net Bank Transfer & Amount in Words Box
+    const netBoxY = rowY + 96;
+    ctx.fillStyle = isPaid ? '#ECFDF5' : '#FFFBEB';
+    ctx.fillRect(secAX, netBoxY, boxW, 206);
+    ctx.strokeStyle = isPaid ? '#059669' : '#D97706';
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(secAX, netBoxY, boxW, 206);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = isPaid ? '#065F46' : '#92400E';
+    ctx.font = 'bold 22px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(
+      isPaid
+        ? 'NET SALARY TRANSFERRED TO BANK ACCOUNT (A - B)  •  NEFT SETTLED'
+        : 'NET SALARY PAYABLE TO BANK ACCOUNT (A - B)  •  SCHEDULED MANDATE',
+      secAX + 28,
+      netBoxY + 44
+    );
+
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 54px "Courier New", monospace';
+    ctx.fillText(`Rs. ${formatInrNumber(netPay)}.00`, secAX + 28, netBoxY + 112);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = 'bold 21px Georgia, serif';
+    ctx.fillText(`In Words: ${amountWords}`, secAX + 28, netBoxY + 152);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 18px "Courier New", monospace';
+    ctx.fillText(
+      `Credited To: ${params.bankName} (${params.accountNumberMasked})  •  IFSC: ${params.ifscCode}  •  UTR: ${utrDisplay}`,
+      secAX + 28,
+      netBoxY + 186
+    );
+
+    // Bank Clearing Stamp on right side of Net Box
+    drawBankClearingStamp(ctx, secAX + boxW - 148, netBoxY + 104, params.bankName, isPaid);
+
+    // 7. Authorization & Signatories Row
+    const sigY = 2030;
+    const leftSigX = 365;
+    const centerSealX = width / 2;
+    const rightSigX = width - 365;
+
+    // Left: Bursar / Payroll Controller Signature
+    drawCalligraphicSignature(ctx, 'A. Kulkarni Bursar', leftSigX, sigY - 18, 'TEACHER');
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(leftSigX - 200, sigY);
+    ctx.lineTo(leftSigX + 200, sigY);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 26px Georgia, serif';
+    ctx.fillText('Bursar & Payroll Controller', leftSigX, sigY + 40);
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 19px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('CASPA Institutional Finance & Treasury', leftSigX, sigY + 70);
+    ctx.fillStyle = '#176B87';
+    ctx.font = 'bold 16px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('VERIFIED BANK MANDATE SIGNATORY', leftSigX, sigY + 98);
+
+    // Center Official CASPA Gold Seal
+    drawGoldSeal(ctx, centerSealX, sigY - 22);
+
+    // Right: Principal Signature
+    drawCalligraphicSignature(ctx, 'Dr. Mehta', rightSigX, sigY - 18, 'PRINCIPAL');
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(rightSigX - 200, sigY);
+    ctx.lineTo(rightSigX + 200, sigY);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0E2C48';
+    ctx.font = 'bold 26px Georgia, serif';
+    ctx.fillText('Dr. Mehta', rightSigX, sigY + 40);
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 19px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('Principal & Executive Head', rightSigX, sigY + 70);
+    ctx.fillStyle = '#176B87';
+    ctx.font = 'bold 16px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('CASPA INTERNATIONAL ACADEMY', rightSigX, sigY + 98);
+
+    // 8. Bottom Verification Footer Strip
+    ctx.fillStyle = '#64748B';
+    ctx.font = '600 17px "Courier New", monospace';
+    ctx.fillText(
+      `BANK ADVICE ID: ${slipId}  •  IFSC: ${params.ifscCode}  •  MICR: ${micrCode}  •  SYSTEM-VERIFIED ELECTRONIC PAYSLIP`,
+      width / 2,
+      2248
+    );
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
+    const base64Part = dataUrl.split(',')[1];
+    if (base64Part) {
+      const binaryStr = atob(base64Part);
+      const jpegBytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) {
+        jpegBytes[i] = binaryStr.charCodeAt(i);
+      }
+      const pdfBlob = buildImagePdfBlob(jpegBytes, width, height, 612, 792);
+      triggerBlobDownload(
+        pdfBlob,
+        `Bank_Payslip_${params.staffName.replace(/\s+/g, '_')}_${params.monthYear.replace(/\s+/g, '_')}.pdf`
+      );
+      return;
+    }
+  }
+
+  // Vector fallback
   const commands: string[] = [];
-
-  // Header Banner
   commands.push('0.05 0.17 0.28 rg 36 695 540 62 re f');
-  commands.push('BT /F2 16 Tf 1 1 1 rg 48 732 Td (CASPA CENTRAL CAMPUS - OFFICIAL SALARY PAYSLIP) Tj ET');
+  commands.push('BT /F2 15 Tf 1 1 1 rg 48 732 Td (CASPA INTERNATIONAL ACADEMY - BANK SALARY ADVICE & PAYSLIP) Tj ET');
   commands.push(
-    `BT /F1 10 Tf 0.85 0.94 0.98 rg 48 712 Td (${sanitizePdfText(
-      `Pay Period: ${params.monthYear}  |  Automated Bank Mandate Advice  |  Bursar Verified`
+    `BT /F1 9.5 Tf 0.85 0.94 0.98 rg 48 712 Td (${sanitizePdfText(
+      `Pay Period: ${params.monthYear} | Slip Ref: ${slipId} | NEFT Mandate`
     )}) Tj ET`
   );
-
-  // Employee Details Box
-  commands.push('0.95 0.97 0.99 rg 36 595 540 84 re f');
-  commands.push('0.80 0.85 0.90 RG 1 w 36 595 540 84 re S');
-  commands.push(`BT /F2 11 Tf 0.05 0.17 0.28 rg 48 660 Td (${sanitizePdfText(`Faculty Name: ${params.staffName}`)}) Tj ET`);
-  commands.push(`BT /F2 10 Tf 0.09 0.42 0.53 rg 340 660 Td (${sanitizePdfText(`Employee ID: ${params.employeeId}`)}) Tj ET`);
-  commands.push(`BT /F1 10 Tf 0.20 0.26 0.34 rg 48 642 Td (${sanitizePdfText(`Designation: ${params.designation}`)}) Tj ET`);
-  commands.push(`BT /F1 10 Tf 0.20 0.26 0.34 rg 340 642 Td (${sanitizePdfText(`Department: ${params.department}`)}) Tj ET`);
-  commands.push(`BT /F1 10 Tf 0.20 0.26 0.34 rg 48 624 Td (${sanitizePdfText(`Pay Scale: ${params.salaryGrade}`)}) Tj ET`);
-  commands.push(`BT /F2 10 Tf 0.08 0.48 0.28 rg 340 624 Td (${sanitizePdfText(`Status: ${params.status === 'PAID_TO_BANK' ? 'CREDITED TO BANK' : 'PENDING'}`)}) Tj ET`);
-  commands.push(`BT /F1 9.5 Tf 0.25 0.32 0.42 rg 48 606 Td (${sanitizePdfText(`Bank Account: ${params.bankName} (${params.accountNumberMasked}) | IFSC: ${params.ifscCode}`)}) Tj ET`);
-
-  // Disbursement Box
-  commands.push('0.93 0.98 0.95 rg 36 505 540 74 re f');
-  commands.push('0.16 0.65 0.42 RG 1 w 36 505 540 74 re S');
-  commands.push('BT /F2 12 Tf 0.08 0.48 0.28 rg 48 558 Td (NET MONTHLY DISBURSEMENT & BANK TRANSFER CONFIRMATION) Tj ET');
-  commands.push(`BT /F2 18 Tf 0.05 0.17 0.28 rg 48 534 Td (${sanitizePdfText(`Net Credited Amount: ${params.monthlySalaryFormatted}`)}) Tj ET`);
-  commands.push(
-    `BT /F1 10 Tf 0.15 0.35 0.25 rg 48 515 Td (${sanitizePdfText(
-      `UTR / NEFT Reference: ${params.utrNumber || 'Pending Batch Release'}   |   Timestamp: ${params.disbursedAt || 'Scheduled'}`
-    )}) Tj ET`
-  );
-
-  // Signatures
-  commands.push('0.40 0.45 0.52 RG 1 w 48 400 180 0 re S');
-  commands.push('BT /F2 10 Tf 0.05 0.17 0.28 rg 48 384 Td (Dr. Mehta - Principal & Executive Head) Tj ET');
-  commands.push('BT /F1 9 Tf 0.40 0.45 0.52 rg 48 370 Td (CASPA Central Campus) Tj ET');
+  commands.push(`BT /F2 10.5 Tf 0.05 0.17 0.28 rg 48 665 Td (${sanitizePdfText(`Employee: ${params.staffName} (${params.employeeId}) | PAN: ${panNumber} | UAN: ${uanNumber}`)}) Tj ET`);
+  commands.push(`BT /F1 9.5 Tf 0.20 0.26 0.34 rg 48 647 Td (${sanitizePdfText(`Bank: ${params.bankName} | ${params.accountNumberMasked} | IFSC: ${params.ifscCode} | MICR: ${micrCode}`)}) Tj ET`);
+  commands.push(`BT /F1 9 Tf 0.25 0.32 0.42 rg 48 630 Td (${sanitizePdfText(`Branch: ${branchName} | UTR: ${utrDisplay}`)}) Tj ET`);
+  commands.push(`BT /F2 12 Tf 0.08 0.48 0.28 rg 48 585 Td (${sanitizePdfText(`Gross Earnings: Rs. ${formatInrNumber(grossEarnings)} | Deductions: Rs. ${formatInrNumber(totalDeductions)} | Net Credited: Rs. ${formatInrNumber(netPay)}`)}) Tj ET`);
+  commands.push(`BT /F1 9.5 Tf 0.15 0.35 0.25 rg 48 565 Td (${sanitizePdfText(`Amount in Words: ${amountWords}`)}) Tj ET`);
 
   const blob = buildPdfBlob(commands.join('\n'));
-  triggerBlobDownload(blob, `Payslip_${params.staffName.replace(/\s+/g, '_')}_${params.monthYear.replace(/\s+/g, '_')}.pdf`);
+  triggerBlobDownload(
+    blob,
+    `Bank_Payslip_${params.staffName.replace(/\s+/g, '_')}_${params.monthYear.replace(/\s+/g, '_')}.pdf`
+  );
 };
 
 export const downloadSafeguardingCasePdf = (caseData: {
