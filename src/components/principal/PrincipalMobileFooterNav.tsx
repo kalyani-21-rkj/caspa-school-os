@@ -10,10 +10,18 @@ import {
 import { useApp } from '../../context/AppContext';
 
 export const PrincipalMobileFooterNav: React.FC = () => {
-  const { activeTab, setActiveTab, principalCriticalAlerts, principalExecutiveApprovals } = useApp();
+  const {
+    activeTab,
+    setActiveTab,
+    principalCriticalAlerts,
+    principalExecutiveApprovals,
+    principalStaffLeaves,
+  } = useApp();
 
   const activeAlerts = principalCriticalAlerts.filter((a) => a.status === 'ACTIVE').length;
-  const pendingApprovalsCount = principalExecutiveApprovals.filter((a) => a.status === 'PENDING').length;
+  const pendingApprovalsCount =
+    principalExecutiveApprovals.filter((a) => a.status === 'PENDING').length +
+    principalStaffLeaves.filter((l) => l.status === 'PENDING').length;
 
   const navItems = [
     { id: 'home', label: 'Dashboard', icon: LayoutDashboard },

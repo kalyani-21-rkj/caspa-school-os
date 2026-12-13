@@ -14,13 +14,18 @@ import {
   Building,
   AlertTriangle,
   UserCheck,
+  FileText,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { PrincipalStaffProfileScreen } from './PrincipalStaffProfileScreen';
+import { getLeaveCalculationSummary } from '../../utils/leaveCalculator';
+import { downloadStaffLeaveReportPdf } from '../../utils/downloadHelper';
 
 export const PrincipalStaffScreen: React.FC = () => {
   const {
+    currentUser,
     principalStaffLeaves,
+    bankHolidays,
     processPrincipalStaffLeave,
     showToast,
   } = useApp();
@@ -264,110 +269,163 @@ export const PrincipalStaffScreen: React.FC = () => {
 
       {/* Staff Leave Section (Synced live with Teacher Portal) */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Clock className="w-4 h-4 text-teal" />
             <h3 className="font-extrabold text-navy text-sm">Staff Leave Requests (Teacher Sync)</h3>
             <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">
               {pendingLeaves.length} Pending • {principalStaffLeaves.length} Total
             </span>
           </div>
-          <span className="text-[11px] font-semibold text-teal">
-            Live Sync with Teacher Portal
-          </span>
+          <div className="flex items-center space-x-2">
+            <button
+              type="button"
+              onClick={() => {
+                downloadStaffLeaveReportPdf({
+                  reportTitle: 'Campus Staff Leave & Balance Audit Report',
+                  generatedFor: 'All Faculty & Staff',
+                  generatedBy: currentUser?.fullName || 'Dr. S. K. Mehta (Principal)',
+                  bankHolidaysCount: bankHolidays.length,
+                  entries: principalStaffLeaves.map((lv) => {
+                    const sum = getLeaveCalculationSummary(lv, bankHolidays);
+                    return {
+                      staffName: lv.staffName,
+                      leaveType: lv.leaveType,
+                      durationDates: lv.durationDates,
+                      totalCalendarDays: sum.totalCalendarDays,
+                      excludedSundays: sum.excludedSundays,
+                      excludedBankHolidays: sum.excludedBankHolidays,
+                      countedSaturdays: sum.countedSaturdays,
+                      deductedLeaveDays: sum.deductedLeaveDays,
+                      status: lv.status,
+                      note: lv.note,
+                    };
+                  }),
+                });
+                showToast('Downloaded Campus Staff Leave Report PDF');
+              }}
+              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-navy text-[11px] font-bold flex items-center space-x-1 cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5 text-teal" />
+              <span>Leave Report PDF</span>
+            </button>
+            <span className="text-[11px] font-semibold text-teal">
+              Excludes Sundays &amp; Bank Holidays
+            </span>
+          </div>
         </div>
 
         <div className="space-y-3">
-          {principalStaffLeaves.map((leave) => (
-            <div
-              key={leave.id}
-              className={`p-3.5 rounded-xl border space-y-2.5 ${
-                leave.status === 'APPROVED'
-                  ? 'border-emerald-200 bg-emerald-50/30'
-                  : leave.status === 'REJECTED'
-                  ? 'border-rose-200 bg-rose-50/30'
-                  : 'border-slate-200 bg-slate-50/50'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <img
-                    src={leave.avatarUrl}
-                    alt={leave.staffName}
-                    className="w-9 h-9 rounded-full object-cover border border-slate-200"
-                  />
-                  <div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-xs text-[#0E2C48]">{leave.staffName}</span>
-                      <span
-                        className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
-                          leave.leaveType === 'Medical'
-                            ? 'bg-rose-100 text-rose-800'
-                            : leave.leaveType === 'Casual'
-                            ? 'bg-sky-100 text-sky-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
-                        {leave.leaveType}
-                      </span>
-                      <span
-                        className={`text-[9px] font-extrabold px-2 py-0.5 rounded-full uppercase ${
-                          leave.status === 'APPROVED'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : leave.status === 'REJECTED'
-                            ? 'bg-rose-100 text-rose-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
-                        {leave.status}
-                      </span>
+          {principalStaffLeaves.map((leave) => {
+            const sum = getLeaveCalculationSummary(leave, bankHolidays);
+            return (
+              <div
+                key={leave.id}
+                className={`p-3.5 rounded-xl border space-y-2.5 ${
+                  leave.status === 'APPROVED'
+                    ? 'border-emerald-200 bg-emerald-50/30'
+                    : leave.status === 'REJECTED'
+                    ? 'border-rose-200 bg-rose-50/30'
+                    : 'border-slate-200 bg-slate-50/50'
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center space-x-3">
+                    <img
+                      src={leave.avatarUrl}
+                      alt={leave.staffName}
+                      className="w-9 h-9 rounded-full object-cover border border-slate-200"
+                    />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-xs text-[#0E2C48]">{leave.staffName}</span>
+                        <span
+                          className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
+                            leave.leaveType === 'Medical'
+                              ? 'bg-rose-100 text-rose-800'
+                              : leave.leaveType === 'Casual'
+                              ? 'bg-sky-100 text-sky-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {leave.leaveType}
+                        </span>
+                        <span className="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-[#176B87] text-white">
+                          {sum.deductedLeaveDays} working day(s)
+                        </span>
+                        <span
+                          className={`text-[9px] font-extrabold px-2 py-0.5 rounded-full uppercase ${
+                            leave.status === 'APPROVED'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : leave.status === 'REJECTED'
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {leave.status}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">{leave.designationDept}</div>
                     </div>
-                    <div className="text-[11px] text-slate-500">{leave.designationDept}</div>
                   </div>
+                  <span className="text-[11px] font-mono font-bold text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200 self-start sm:self-auto">
+                    {leave.durationDates}
+                  </span>
                 </div>
-                <span className="text-[11px] font-mono font-bold text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
-                  {leave.durationDates}
-                </span>
-              </div>
 
-              {/* Cover Note */}
-              <div className="text-[11px] font-medium text-slate-700 bg-white p-2 rounded-lg border border-slate-200 flex items-center space-x-1.5">
-                <UserCheck className="w-3.5 h-3.5 text-teal shrink-0" />
-                <span className="truncate">{leave.note}</span>
-              </div>
+                {/* Working-Day Breakdown */}
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600">
+                  <span className="bg-white px-2 py-0.5 rounded border border-slate-200">
+                    Calendar: <strong>{sum.totalCalendarDays}d</strong>
+                  </span>
+                  <span className="bg-white px-2 py-0.5 rounded border border-slate-200">
+                    Sundays Excl.: <strong>-{sum.excludedSundays}d</strong>
+                  </span>
+                  <span className="bg-white px-2 py-0.5 rounded border border-slate-200">
+                    Bank Hol. Excl.: <strong>-{sum.excludedBankHolidays}d</strong>
+                  </span>
+                  <span className="bg-white px-2 py-0.5 rounded border border-slate-200">
+                    Saturdays Incl.: <strong>{sum.countedSaturdays}d</strong>
+                  </span>
+                </div>
 
-              {/* Action Buttons */}
-              <div className="flex items-center space-x-2 pt-1">
-                <button
-                  onClick={() => {
-                    processPrincipalStaffLeave(leave.id, 'APPROVED');
-                    showToast(`Approved leave request for ${leave.staffName} (Synced to Teacher account)`);
-                  }}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center space-x-1 transition shadow-xs cursor-pointer ${
-                    leave.status === 'APPROVED'
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-[#123B5D] hover:bg-[#176B87] text-white'
-                  }`}
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-cyan-300" />
-                  <span>{leave.status === 'APPROVED' ? 'Approved ✓' : 'Approve'}</span>
-                </button>
-                <button
-                  onClick={() => {
-                    processPrincipalStaffLeave(leave.id, 'REJECTED');
-                    showToast(`Rejected leave request for ${leave.staffName} (Synced to Teacher account)`);
-                  }}
-                  className={`px-4 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
-                    leave.status === 'REJECTED'
-                      ? 'bg-rose-600 text-white border-rose-700'
-                      : 'border-slate-300 hover:bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {leave.status === 'REJECTED' ? 'Rejected' : 'Reject'}
-                </button>
+                {/* Cover Note */}
+                <div className="text-[11px] font-medium text-slate-700 bg-white p-2 rounded-lg border border-slate-200 flex items-center space-x-1.5">
+                  <UserCheck className="w-3.5 h-3.5 text-teal shrink-0" />
+                  <span className="truncate">{leave.note}</span>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center space-x-2 pt-1">
+                  <button
+                    onClick={() => processPrincipalStaffLeave(leave.id, 'APPROVED')}
+                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center space-x-1 transition shadow-xs cursor-pointer ${
+                      leave.status === 'APPROVED'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[#123B5D] hover:bg-[#176B87] text-white'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 text-cyan-300" />
+                    <span>
+                      {leave.status === 'APPROVED'
+                        ? 'Approved ✓'
+                        : `Approve (${sum.deductedLeaveDays}d)`}
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => processPrincipalStaffLeave(leave.id, 'REJECTED')}
+                    className={`px-4 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
+                      leave.status === 'REJECTED'
+                        ? 'bg-rose-600 text-white border-rose-700'
+                        : 'border-slate-300 hover:bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {leave.status === 'REJECTED' ? 'Rejected' : 'Reject'}
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 

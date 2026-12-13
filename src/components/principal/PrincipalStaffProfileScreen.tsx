@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { AdminStaffMember, StaffObservationNote } from '../../types';
 import { useApp } from '../../context/AppContext';
+import { getLeaveCalculationSummary } from '../../utils/leaveCalculator';
 
 interface PrincipalStaffProfileScreenProps {
   staffId: string;
@@ -43,6 +44,7 @@ export const PrincipalStaffProfileScreen: React.FC<PrincipalStaffProfileScreenPr
     issueStaffCommendation,
     processPrincipalStaffLeave,
     principalStaffLeaves,
+    bankHolidays,
     showToast,
   } = useApp();
 
@@ -502,77 +504,100 @@ export const PrincipalStaffProfileScreen: React.FC<PrincipalStaffProfileScreenPr
             <h3 className="font-extrabold text-navy text-sm">Attendance Velocity &amp; Leave Quotas</h3>
 
             {/* Leave Balances Grid */}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3.5 rounded-xl border border-slate-200 bg-sky-50/60">
                 <div className="text-[10px] uppercase font-bold text-sky-800">Casual Leave</div>
                 <div className="text-xl font-black text-[#0E2C48] mt-1">
-                  {staff.leaveBalances?.casualRemaining || 5}{' '}
-                  <span className="text-xs text-slate-400 font-normal">/ 8 days</span>
+                  {staff.leaveBalances?.casualRemaining ?? 5}{' '}
+                  <span className="text-xs text-slate-400 font-normal">
+                    / {staff.leaveBalances?.casualTotal ?? 8} days
+                  </span>
                 </div>
               </div>
 
               <div className="p-3.5 rounded-xl border border-slate-200 bg-rose-50/60">
                 <div className="text-[10px] uppercase font-bold text-rose-800">Medical Leave</div>
                 <div className="text-xl font-black text-[#0E2C48] mt-1">
-                  {staff.leaveBalances?.medicalRemaining || 7}{' '}
-                  <span className="text-xs text-slate-400 font-normal">/ 10 days</span>
+                  {staff.leaveBalances?.medicalRemaining ?? 7}{' '}
+                  <span className="text-xs text-slate-400 font-normal">
+                    / {staff.leaveBalances?.medicalTotal ?? 10} days
+                  </span>
                 </div>
               </div>
 
               <div className="p-3.5 rounded-xl border border-slate-200 bg-amber-50/60">
                 <div className="text-[10px] uppercase font-bold text-amber-800">Duty / Academic</div>
                 <div className="text-xl font-black text-[#0E2C48] mt-1">
-                  {staff.leaveBalances?.dutyRemaining || 3}{' '}
-                  <span className="text-xs text-slate-400 font-normal">days left</span>
+                  {staff.leaveBalances?.dutyRemaining ?? 3}{' '}
+                  <span className="text-xs text-slate-400 font-normal">
+                    / {staff.leaveBalances?.dutyTotal ?? 6} days
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50">
+                <div className="text-[10px] uppercase font-bold text-slate-500">Loss of Pay (LOP)</div>
+                <div className="text-xl font-black text-[#0E2C48] mt-1">
+                  {staff.leaveBalances?.lopDays ?? 0}{' '}
+                  <span className="text-xs text-slate-400 font-normal">days</span>
                 </div>
               </div>
             </div>
 
             {/* Staff's Leave History & Active Applications */}
             <div className="pt-2 space-y-3">
-              <h4 className="font-bold text-xs text-slate-700">Leave Requests &amp; Records</h4>
+              <h4 className="font-bold text-xs text-slate-700">Leave Requests &amp; Records (Excludes Sundays &amp; Bank Holidays)</h4>
 
-              {staffLeaves.map((lv) => (
-                <div
-                  key={lv.id}
-                  className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                >
-                  <div>
-                    <div className="flex items-center space-x-2">
-                      <span className="font-bold text-[#0E2C48]">{lv.leaveType} Leave</span>
-                      <span className="text-[10px] bg-white px-2 py-0.5 rounded border border-slate-200 font-mono font-bold">
-                        {lv.durationDates}
+              {staffLeaves.map((lv) => {
+                const sum = getLeaveCalculationSummary(lv, bankHolidays);
+                return (
+                  <div
+                    key={lv.id}
+                    className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-[#0E2C48]">{lv.leaveType} Leave</span>
+                        <span className="text-[10px] bg-white px-2 py-0.5 rounded border border-slate-200 font-mono font-bold">
+                          {lv.durationDates}
+                        </span>
+                        <span className="text-[10px] bg-[#176B87]/10 text-[#176B87] px-2 py-0.5 rounded-full font-extrabold">
+                          {sum.deductedLeaveDays} working day(s) deducted
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        Calendar: {sum.totalCalendarDays}d • Sundays Excl.: -{sum.excludedSundays}d • Bank Hol. Excl.: -{sum.excludedBankHolidays}d • Saturdays Incl.: {sum.countedSaturdays}d
+                      </div>
+                      <p className="text-slate-500 text-[11px]">{lv.note}</p>
+                    </div>
+
+                    {lv.status === 'PENDING' ? (
+                      <div className="flex space-x-2 shrink-0">
+                        <button
+                          onClick={() => processPrincipalStaffLeave(lv.id, 'APPROVED')}
+                          className="px-3 py-1.5 rounded-lg bg-teal text-white font-bold hover:bg-teal-hover transition"
+                        >
+                          Approve ({sum.deductedLeaveDays}d)
+                        </button>
+                        <button
+                          onClick={() => processPrincipalStaffLeave(lv.id, 'REJECTED')}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 font-semibold hover:bg-slate-100 transition"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    ) : (
+                      <span
+                        className={`text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
+                          lv.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                        }`}
+                      >
+                        {lv.status}
                       </span>
-                    </div>
-                    <p className="text-slate-500 text-[11px] mt-0.5">{lv.note}</p>
+                    )}
                   </div>
-
-                  {lv.status === 'PENDING' ? (
-                    <div className="flex space-x-2 shrink-0">
-                      <button
-                        onClick={() => processPrincipalStaffLeave(lv.id, 'APPROVED')}
-                        className="px-3 py-1.5 rounded-lg bg-teal text-white font-bold hover:bg-teal-hover transition"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        onClick={() => processPrincipalStaffLeave(lv.id, 'REJECTED')}
-                        className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 font-semibold hover:bg-slate-100 transition"
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  ) : (
-                    <span
-                      className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
-                        lv.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                      }`}
-                    >
-                      {lv.status}
-                    </span>
-                  )}
-                </div>
-              ))}
+                );
+              })}
 
               {staffLeaves.length === 0 && (
                 <div className="text-center py-4 text-xs text-slate-400 bg-slate-50 rounded-xl">

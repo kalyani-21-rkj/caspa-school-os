@@ -2383,4 +2383,133 @@ export const downloadTextAsPdf = (fileName: string, headerTitle: string, bodyLin
   triggerBlobDownload(blob, fileName);
 };
 
+export interface StaffLeaveReportEntry {
+  staffName: string;
+  leaveType: string;
+  durationDates: string;
+  totalCalendarDays: number;
+  excludedSundays: number;
+  excludedBankHolidays: number;
+  countedSaturdays: number;
+  deductedLeaveDays: number;
+  status: string;
+  note?: string;
+}
+
+export interface StaffLeaveReportParams {
+  reportTitle: string;
+  generatedFor: string;
+  generatedBy?: string;
+  leaveBalances?: {
+    casualRemaining: number;
+    casualTotal: number;
+    medicalRemaining: number;
+    medicalTotal: number;
+    dutyRemaining: number;
+    dutyTotal?: number;
+    lopDays?: number;
+  };
+  bankHolidaysCount: number;
+  entries: StaffLeaveReportEntry[];
+}
+
+export const downloadStaffLeaveReportPdf = (params: StaffLeaveReportParams): void => {
+  const {
+    reportTitle,
+    generatedFor,
+    generatedBy = 'Dr. S. K. Mehta (Principal)',
+    leaveBalances,
+    bankHolidaysCount,
+    entries,
+  } = params;
+
+  const commands: string[] = [];
+
+  // Header Banner
+  commands.push('0.05 0.17 0.28 rg 36 698 540 60 re f');
+  commands.push(
+    `BT /F2 14 Tf 1 1 1 rg 48 734 Td (${sanitizePdfText(
+      `CASPA SCHOOL OS - ${reportTitle.toUpperCase()}`
+    ).slice(0, 74)}) Tj ET`
+  );
+  commands.push(
+    `BT /F1 9 Tf 0.85 0.94 0.98 rg 48 714 Td (${sanitizePdfText(
+      `Scope: ${generatedFor}  |  Authorized: ${generatedBy}  |  Bank Holidays Active: ${bankHolidaysCount}`
+    ).slice(0, 96)}) Tj ET`
+  );
+
+  // Policy Rule Box
+  commands.push('0.94 0.97 0.99 rg 36 634 540 54 re f');
+  commands.push('0.78 0.86 0.92 RG 1 w 36 634 540 54 re S');
+  commands.push('BT /F2 10 Tf 0.05 0.17 0.28 rg 48 672 Td (LEAVE CALCULATION POLICY APPLIED) Tj ET');
+  commands.push(
+    'BT /F1 8.8 Tf 0.18 0.25 0.34 rg 48 656 Td (Excludes ONLY Sundays and configured Official Bank Holidays. Saturdays and all other weekdays are counted.) Tj ET'
+  );
+  commands.push(
+    'BT /F1 8.8 Tf 0.18 0.25 0.34 rg 48 642 Td (Both Start Date and End Date are included in the leave period calculation.) Tj ET'
+  );
+
+  let y = 610;
+
+  if (leaveBalances) {
+    commands.push('0.09 0.42 0.53 rg 36 ' + (y - 4) + ' 4 15 re f');
+    commands.push(`BT /F2 10.5 Tf 0.05 0.17 0.28 rg 46 ${y} Td (1. CURRENT LEAVE BALANCE SUMMARY) Tj ET`);
+    y -= 18;
+    const summaryLine = `Casual Leave: ${leaveBalances.casualRemaining}/${leaveBalances.casualTotal}d left   |   Medical Leave: ${leaveBalances.medicalRemaining}/${leaveBalances.medicalTotal}d left   |   Duty Leave: ${leaveBalances.dutyRemaining}/${leaveBalances.dutyTotal ?? 6}d left   |   LOP Days: ${leaveBalances.lopDays ?? 0}d`;
+    commands.push(`BT /F2 9 Tf 0.09 0.42 0.53 rg 48 ${y} Td (${sanitizePdfText(summaryLine)}) Tj ET`);
+    y -= 24;
+  }
+
+  // Table Header
+  commands.push('0.09 0.42 0.53 rg 36 ' + (y - 4) + ' 4 15 re f');
+  commands.push(`BT /F2 10.5 Tf 0.05 0.17 0.28 rg 46 ${y} Td (LEAVE APPLICATIONS & WORKING-DAY DEDUCTION LEDGER) Tj ET`);
+  y -= 22;
+
+  commands.push(`0.05 0.17 0.28 rg 36 ${y - 5} 540 20 re f`);
+  commands.push(`BT /F2 8 Tf 1 1 1 rg 42 ${y} Td (STAFF & TYPE) Tj ET`);
+  commands.push(`BT /F2 8 Tf 1 1 1 rg 180 ${y} Td (DATES) Tj ET`);
+  commands.push(`BT /F2 8 Tf 1 1 1 rg 305 ${y} Td (CAL / SUN / BH / SAT) Tj ET`);
+  commands.push(`BT /F2 8 Tf 1 1 1 rg 430 ${y} Td (DEDUCTED) Tj ET`);
+  commands.push(`BT /F2 8 Tf 1 1 1 rg 495 ${y} Td (STATUS) Tj ET`);
+  y -= 20;
+
+  for (const item of entries) {
+    if (y < 70) break;
+    commands.push(`0.90 0.92 0.95 RG 0.6 w 36 ${y - 6} 540 19 re S`);
+    commands.push(
+      `BT /F2 8 Tf 0.05 0.17 0.28 rg 42 ${y} Td (${sanitizePdfText(
+        `${item.staffName} (${item.leaveType})`
+      ).slice(0, 26)}) Tj ET`
+    );
+    commands.push(
+      `BT /F1 8 Tf 0.20 0.26 0.34 rg 180 ${y} Td (${sanitizePdfText(item.durationDates).slice(0, 24)}) Tj ET`
+    );
+    commands.push(
+      `BT /F1 8 Tf 0.20 0.26 0.34 rg 305 ${y} Td (${sanitizePdfText(
+        `${item.totalCalendarDays}d / -${item.excludedSundays} Sun / -${item.excludedBankHolidays} BH / ${item.countedSaturdays} Sat`
+      ).slice(0, 26)}) Tj ET`
+    );
+    commands.push(
+      `BT /F2 8.5 Tf 0.09 0.42 0.53 rg 430 ${y} Td (${sanitizePdfText(`${item.deductedLeaveDays} days`)}) Tj ET`
+    );
+    commands.push(
+      `BT /F2 8 Tf 0.10 0.38 0.24 rg 495 ${y} Td (${sanitizePdfText(item.status).slice(0, 12)}) Tj ET`
+    );
+    y -= 20;
+  }
+
+  // Footer
+  commands.push('0.80 0.85 0.90 RG 0.8 w 36 52 540 0 re S');
+  commands.push(
+    `BT /F1 8 Tf 0.40 0.46 0.54 rg 36 38 Td (${sanitizePdfText(
+      `CASPA School OS Leave & Payroll Audit Report  •  Generated ${new Date().toLocaleDateString()}  •  Official Export`
+    )}) Tj ET`
+  );
+
+  const blob = buildPdfBlob(commands.join('\n'));
+  const cleanName = `CASPA_Leave_Report_${generatedFor.replace(/[^a-zA-Z0-9_-]+/g, '_')}.pdf`;
+  triggerBlobDownload(blob, cleanName);
+};
+
+
 

@@ -1,24 +1,37 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Building2,
+  Calendar,
   CalendarPlus,
   CheckCircle2,
   Clock,
   Download,
+  FileText,
+  Info,
   Plus,
   Send,
   X,
   XCircle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { downloadStaffPayrollSlipPdf } from '../../utils/downloadHelper';
+import {
+  downloadStaffLeaveReportPdf,
+  downloadStaffPayrollSlipPdf,
+} from '../../utils/downloadHelper';
+import {
+  calculateLeaveDays,
+  formatShortIsoDate,
+  getLeaveCalculationSummary,
+} from '../../utils/leaveCalculator';
 import { ExecutiveApprovalTrackerCard } from '../common/ExecutiveApprovalTrackerCard';
 import { TeacherStudentApprovalsCard } from './TeacherStudentApprovalsCard';
 
 export const TeacherHrAndApprovalsScreen: React.FC = () => {
   const {
     currentUser,
+    staffMembers,
     principalStaffLeaves,
+    bankHolidays,
     staffPayrollRecords,
     submitTeacherLeaveRequest,
     absenceExcuses,
@@ -27,13 +40,35 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
   } = useApp();
 
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
+  const [showHolidaysPanel, setShowHolidaysPanel] = useState(false);
   const [leaveType, setLeaveType] = useState<'Medical' | 'Casual' | 'Duty'>('Casual');
-  const [durationDates, setDurationDates] = useState('Oct 12 – Oct 13 (2d)');
+  const [startDate, setStartDate] = useState('2026-12-05');
+  const [endDate, setEndDate] = useState('2026-12-12');
   const [coverNote, setCoverNote] = useState(
     'Cover arranged with Mr. Charles Davis for Grade 9B Mathematics'
   );
 
   const teacherName = currentUser?.fullName || 'Mrs. Oswald';
+
+  // Find this teacher's staff directory profile for live leave balances
+  const myStaffRecord =
+    staffMembers.find(
+      (s) =>
+        s.fullName
+          .toLowerCase()
+          .includes(teacherName.replace(/^(mrs\.|mr\.|ms\.|dr\.)\s*/i, '').toLowerCase()) ||
+        s.id === 'stf-1'
+    ) || staffMembers[0];
+
+  const myLeaveBalances = myStaffRecord?.leaveBalances || {
+    casualRemaining: 5,
+    casualTotal: 8,
+    medicalRemaining: 7,
+    medicalTotal: 10,
+    dutyRemaining: 3,
+    dutyTotal: 6,
+    lopDays: 0,
+  };
 
   // Find this teacher's payroll record (or default to Mrs. Oswald's record)
   const myPayroll =
@@ -43,27 +78,74 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
         teacherName.toLowerCase().includes('oswald')
     ) || staffPayrollRecords[0];
 
-  // Filter leaves belonging to this teacher (plus show all staff leaves for transparency)
+  // Filter leaves belonging to this teacher
   const myLeaves = principalStaffLeaves.filter(
     (l) =>
       l.staffName.toLowerCase().includes(teacherName.toLowerCase()) ||
       l.staffId === currentUser?.id ||
+      l.staffId === myStaffRecord?.id ||
       l.id === 'leave-oswald-1'
   );
 
+  // Real-time leave calculation preview (excludes ONLY Sundays & configured official bank holidays; counts Saturdays)
+  const leaveCalc = useMemo(
+    () => calculateLeaveDays(startDate, endDate, bankHolidays),
+    [startDate, endDate, bankHolidays]
+  );
+
+  const selectedCategoryRemaining =
+    leaveType === 'Casual'
+      ? myLeaveBalances.casualRemaining
+      : leaveType === 'Medical'
+      ? myLeaveBalances.medicalRemaining
+      : myLeaveBalances.dutyRemaining;
+
+  const projectedRemaining = Math.max(0, selectedCategoryRemaining - leaveCalc.deductedLeaveDays);
+  const projectedExcessLop = Math.max(0, leaveCalc.deductedLeaveDays - selectedCategoryRemaining);
+
   const handleApplyLeave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!durationDates.trim() || !coverNote.trim()) return;
+    if (!leaveCalc.isValid || leaveCalc.deductedLeaveDays <= 0 || !coverNote.trim()) return;
     submitTeacherLeaveRequest({
       leaveType,
-      durationDates: durationDates.trim(),
+      startDate,
+      endDate,
+      durationDates: leaveCalc.formattedDuration,
       note: coverNote.trim(),
     });
     setIsLeaveModalOpen(false);
   };
 
+  const handleDownloadLeaveReport = () => {
+    downloadStaffLeaveReportPdf({
+      reportTitle: 'Faculty Leave Calculation & Balance Report',
+      generatedFor: teacherName,
+      generatedBy: `${teacherName} (${myPayroll?.employeeId || 'EMP-MATH-01'})`,
+      leaveBalances: myLeaveBalances,
+      bankHolidaysCount: bankHolidays.length,
+      entries: myLeaves.map((lv) => {
+        const sum = getLeaveCalculationSummary(lv, bankHolidays);
+        return {
+          staffName: lv.staffName,
+          leaveType: lv.leaveType,
+          durationDates: lv.durationDates,
+          totalCalendarDays: sum.totalCalendarDays,
+          excludedSundays: sum.excludedSundays,
+          excludedBankHolidays: sum.excludedBankHolidays,
+          countedSaturdays: sum.countedSaturdays,
+          deductedLeaveDays: sum.deductedLeaveDays,
+          status: lv.status,
+          note: lv.note,
+        };
+      }),
+    });
+    showToast(`Downloaded Leave & Balance Report PDF for ${teacherName}`);
+  };
+
   const handleDownloadMyPayslip = async () => {
     if (!myPayroll) return;
+    const effectiveLop = myPayroll.lopDays ?? myLeaveBalances.lopDays ?? 0;
+    const effectivePaidDays = myPayroll.paidDays ?? Math.max(0, 30 - effectiveLop);
     await downloadStaffPayrollSlipPdf({
       employeeId: myPayroll.employeeId,
       staffName: currentUser?.fullName || myPayroll.staffName,
@@ -75,6 +157,8 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
       bankName: myPayroll.bankName,
       accountNumberMasked: myPayroll.accountNumberMasked,
       ifscCode: myPayroll.ifscCode,
+      paidDays: effectivePaidDays,
+      lopDays: effectiveLop,
       monthYear: myPayroll.monthYear,
       status: myPayroll.status,
       utrNumber: myPayroll.utrNumber,
@@ -84,6 +168,8 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
   };
 
   const isPaidToBank = myPayroll?.status === 'PAID_TO_BANK';
+  const payrollLopDays = myPayroll?.lopDays ?? myLeaveBalances.lopDays ?? 0;
+  const payrollPaidDays = myPayroll?.paidDays ?? Math.max(0, 30 - payrollLopDays);
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-200">
@@ -258,7 +344,8 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
                 <p className="text-xs text-slate-500 mt-0.5">
                   Designated Bank: <strong>{myPayroll.bankName}</strong> • Account:{' '}
                   <strong className="font-mono">{myPayroll.accountNumberMasked}</strong> (IFSC:{' '}
-                  <span className="font-mono">{myPayroll.ifscCode}</span>)
+                  <span className="font-mono">{myPayroll.ifscCode}</span>) • Paid Days:{' '}
+                  <strong>{payrollPaidDays}</strong> / LOP: <strong>{payrollLopDays}</strong>
                 </p>
               </div>
             </div>
@@ -291,10 +378,10 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
             </div>
             <div className="p-3 rounded-xl bg-white border border-slate-200">
               <span className="text-[10px] font-bold text-slate-400 uppercase block">
-                Bank Mandate
+                Attendance / LOP Sync
               </span>
               <span className="text-sm font-bold text-slate-700 mt-0.5 block">
-                {myPayroll.bankName} ({myPayroll.accountNumberMasked})
+                {payrollPaidDays} Paid Days • {payrollLopDays} LOP
               </span>
             </div>
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
@@ -339,7 +426,7 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
                 Basic + HRA + Academic Allowance
               </span>
               <span className="text-slate-500 text-[10px]">
-                Includes EPF, Prof. Tax, TDS &amp; UTR Details
+                Includes EPF, Prof. Tax, TDS, Paid/LOP Days &amp; UTR
               </span>
             </div>
           </div>
@@ -369,84 +456,233 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
         </div>
       )}
 
-      {/* 2. Staff Leave Requests Section (Synced with Principal Staff Leave) */}
+      {/* 2. Staff Leave Balance, Policy & Leave Requests Section (Synced with Principal Module) */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
             <h3 className="font-extrabold text-navy text-sm sm:text-base">
-              My Staff Leave Applications (Principal Sync)
+              My Staff Leave Balances &amp; Applications (Principal Sync)
             </h3>
             <p className="text-xs text-slate-500">
-              Leave requests submitted here appear in the Principal Module under Staff Leave; approvals update live.
+              Leave requests submitted here appear in the Principal Module (Executive Approvals &amp; Staff Directory). Approved days deduct automatically from your balance.
             </p>
           </div>
-          <button
-            onClick={() => setIsLeaveModalOpen(true)}
-            className="px-3 py-1.5 rounded-xl bg-teal hover:bg-teal-hover text-white text-xs font-bold flex items-center space-x-1 transition cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New Leave Request</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowHolidaysPanel((prev) => !prev)}
+              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy text-xs font-bold flex items-center space-x-1.5 transition cursor-pointer"
+            >
+              <Calendar className="w-3.5 h-3.5 text-teal" />
+              <span>Official Bank Holidays ({bankHolidays.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadLeaveReport}
+              className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-navy text-xs font-bold flex items-center space-x-1.5 transition cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5 text-teal" />
+              <span>Leave Report PDF</span>
+            </button>
+            <button
+              onClick={() => setIsLeaveModalOpen(true)}
+              className="px-3 py-1.5 rounded-xl bg-teal hover:bg-teal-hover text-white text-xs font-bold flex items-center space-x-1 transition cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Leave Request</span>
+            </button>
+          </div>
         </div>
 
-        <div className="space-y-3">
-          {myLeaves.map((leave) => (
-            <div
-              key={leave.id}
-              className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                leave.status === 'APPROVED'
-                  ? 'border-emerald-200 bg-emerald-50/40'
-                  : leave.status === 'REJECTED'
-                  ? 'border-rose-200 bg-rose-50/40'
-                  : 'border-slate-200 bg-slate-50/60'
-              }`}
-            >
-              <div className="space-y-1">
-                <div className="flex items-center space-x-2">
-                  <span className="font-bold text-xs sm:text-sm text-[#0E2C48]">
-                    {leave.leaveType} Leave — {leave.durationDates}
-                  </span>
-                  <span className="text-[10px] text-slate-500">({leave.staffName})</span>
-                </div>
-                <p className="text-xs text-slate-600">{leave.note}</p>
-              </div>
+        {/* Leave Calculation Policy Banner */}
+        <div className="p-3 rounded-xl bg-sky-50/70 border border-sky-200 text-xs text-sky-950 flex items-start space-x-2.5">
+          <Info className="w-4 h-4 text-[#176B87] shrink-0 mt-0.5" />
+          <div>
+            <span className="font-extrabold text-[#0E2C48]">
+              CASPA Leave Calculation Rule:{' '}
+            </span>
+            <span>
+              Deducted leave days exclude <strong>only Sundays and configured Official Bank Holidays</strong>.{' '}
+              <strong>Saturdays</strong> and all other weekdays are counted as working days, and{' '}
+              <strong>both Start &amp; End dates are included</strong> (e.g., 5 Dec – 12 Dec with 1 Sunday = <strong>7 leave days</strong>).
+            </span>
+          </div>
+        </div>
 
-              <div className="shrink-0">
-                {leave.status === 'APPROVED' && (
-                  <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold shadow-2xs">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Approved by Principal</span>
-                  </span>
-                )}
-                {leave.status === 'REJECTED' && (
-                  <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold shadow-2xs">
-                    <XCircle className="w-3.5 h-3.5" />
-                    <span>Declined by Principal</span>
-                  </span>
-                )}
-                {leave.status === 'PENDING' && (
-                  <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold">
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>Pending Principal Review</span>
-                  </span>
-                )}
-              </div>
+        {/* Live Teacher Leave Balances Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="p-3.5 rounded-xl border border-sky-200 bg-sky-50/60">
+            <span className="text-[10px] font-bold uppercase text-sky-800 block">
+              Casual Leave Balance
+            </span>
+            <div className="text-xl font-black text-[#0E2C48] mt-1">
+              {myLeaveBalances.casualRemaining}{' '}
+              <span className="text-xs font-normal text-slate-500">
+                / {myLeaveBalances.casualTotal} days left
+              </span>
             </div>
-          ))}
+          </div>
+          <div className="p-3.5 rounded-xl border border-rose-200 bg-rose-50/60">
+            <span className="text-[10px] font-bold uppercase text-rose-800 block">
+              Medical Leave Balance
+            </span>
+            <div className="text-xl font-black text-[#0E2C48] mt-1">
+              {myLeaveBalances.medicalRemaining}{' '}
+              <span className="text-xs font-normal text-slate-500">
+                / {myLeaveBalances.medicalTotal} days left
+              </span>
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/60">
+            <span className="text-[10px] font-bold uppercase text-amber-800 block">
+              Duty / Academic Leave
+            </span>
+            <div className="text-xl font-black text-[#0E2C48] mt-1">
+              {myLeaveBalances.dutyRemaining}{' '}
+              <span className="text-xs font-normal text-slate-500">
+                / {myLeaveBalances.dutyTotal ?? 6} days left
+              </span>
+            </div>
+          </div>
+          <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50">
+            <span className="text-[10px] font-bold uppercase text-slate-500 block">
+              Loss of Pay (LOP)
+            </span>
+            <div className="text-xl font-black text-[#0E2C48] mt-1">
+              {myLeaveBalances.lopDays ?? 0}{' '}
+              <span className="text-xs font-normal text-slate-500">days</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Collapsible Configured Official Bank Holidays Calendar */}
+        {showHolidaysPanel && (
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between">
+              <h4 className="font-extrabold text-navy">
+                Configured Official Bank Holidays (Excluded from Leave Deduction)
+              </h4>
+              <button
+                type="button"
+                onClick={() => setShowHolidaysPanel(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
+              {bankHolidays.map((h) => (
+                <div
+                  key={h.date}
+                  className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 flex items-center justify-between"
+                >
+                  <span className="font-semibold text-navy truncate mr-2">{h.name}</span>
+                  <span className="font-mono text-[10px] font-bold text-teal shrink-0">
+                    {formatShortIsoDate(h.date, true)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* My Leave Applications List with Working-Day Breakdown */}
+        <div className="space-y-3">
+          {myLeaves.map((leave) => {
+            const summary = getLeaveCalculationSummary(leave, bankHolidays);
+            return (
+              <div
+                key={leave.id}
+                className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  leave.status === 'APPROVED'
+                    ? 'border-emerald-200 bg-emerald-50/40'
+                    : leave.status === 'REJECTED'
+                    ? 'border-rose-200 bg-rose-50/40'
+                    : 'border-slate-200 bg-slate-50/60'
+                }`}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-xs sm:text-sm text-[#0E2C48]">
+                      {leave.leaveType} Leave — {leave.durationDates}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#176B87]/10 text-[#176B87] text-[10px] font-extrabold">
+                      {summary.deductedLeaveDays} working day(s) deducted
+                    </span>
+                    {(leave.lopDays || 0) > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold">
+                        +{leave.lopDays}d LOP
+                      </span>
+                    )}
+                    <span className="text-[10px] text-slate-500">({leave.staffName})</span>
+                  </div>
+
+                  {/* Calculation Breakdown Strip */}
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600 font-medium">
+                    <span className="bg-white px-2 py-0.5 rounded border border-slate-200">
+                      Calendar: <strong>{summary.totalCalendarDays}d</strong>
+                    </span>
+                    <span className="bg-white px-2 py-0.5 rounded border border-slate-200">
+                      Sundays Excluded: <strong>-{summary.excludedSundays}d</strong>
+                    </span>
+                    <span className="bg-white px-2 py-0.5 rounded border border-slate-200">
+                      Bank Holidays Excluded: <strong>-{summary.excludedBankHolidays}d</strong>
+                    </span>
+                    <span className="bg-white px-2 py-0.5 rounded border border-slate-200">
+                      Saturdays Counted: <strong>{summary.countedSaturdays}d</strong>
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-slate-600">{leave.note}</p>
+                  {leave.principalRemark && (
+                    <p className="text-[11px] text-slate-500 italic">
+                      Principal Remark: &ldquo;{leave.principalRemark}&rdquo;
+                    </p>
+                  )}
+                </div>
+
+                <div className="shrink-0">
+                  {leave.status === 'APPROVED' && (
+                    <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold shadow-2xs">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Approved by Principal</span>
+                    </span>
+                  )}
+                  {leave.status === 'REJECTED' && (
+                    <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold shadow-2xs">
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>Declined by Principal</span>
+                    </span>
+                  )}
+                  {leave.status === 'PENDING' && (
+                    <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>Pending Principal Review</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
       {/* 3. Executive Approvals Tracker (Synced with Principal Executive Approvals) */}
       <ExecutiveApprovalTrackerCard roleContext="TEACHER" defaultCategory="Lab Purchase" />
 
-      {/* Apply Staff Leave Modal */}
+      {/* Apply Staff Leave Modal with Real-Time Sunday & Bank Holiday Exclusion Engine */}
       {isLeaveModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-in zoom-in-95 duration-150 my-auto">
             <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="font-extrabold text-navy text-sm">
-                Submit Staff Leave Request to Principal
-              </h3>
+              <div>
+                <h3 className="font-extrabold text-navy text-sm">
+                  Submit Staff Leave Request to Principal
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Excludes only Sundays &amp; Official Bank Holidays • Saturdays counted • Start &amp; End inclusive
+                </p>
+              </div>
               <button
                 onClick={() => setIsLeaveModalOpen(false)}
                 className="text-slate-400 hover:text-slate-600 cursor-pointer"
@@ -455,7 +691,7 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleApplyLeave} className="space-y-3 text-xs">
+            <form onSubmit={handleApplyLeave} className="space-y-3.5 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Leave Category</label>
                 <select
@@ -463,25 +699,127 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
                   onChange={(e) => setLeaveType(e.target.value as 'Casual' | 'Medical' | 'Duty')}
                   className="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-teal"
                 >
-                  <option value="Casual">Casual Leave</option>
-                  <option value="Medical">Medical Leave</option>
-                  <option value="Duty">Academic / Conference Duty</option>
+                  <option value="Casual">
+                    Casual Leave ({myLeaveBalances.casualRemaining} days left)
+                  </option>
+                  <option value="Medical">
+                    Medical Leave ({myLeaveBalances.medicalRemaining} days left)
+                  </option>
+                  <option value="Duty">
+                    Academic / Conference Duty ({myLeaveBalances.dutyRemaining} days left)
+                  </option>
                 </select>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Leave Dates &amp; Duration
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={durationDates}
-                  onChange={(e) => setDurationDates(e.target.value)}
-                  placeholder="e.g. Oct 14 – Oct 15 (2d)"
-                  className="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-teal"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Start Date (Inclusive)
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-teal font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    End Date (Inclusive)
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={endDate}
+                    min={startDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-teal font-mono"
+                  />
+                </div>
               </div>
+
+              {/* Real-Time Leave Day Calculation Breakdown */}
+              {leaveCalc.isValid ? (
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <span className="font-extrabold text-navy text-xs">
+                      Leave Days Calculation Preview
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#176B87] text-white font-extrabold text-xs">
+                      {leaveCalc.deductedLeaveDays} Leave Day{leaveCalc.deductedLeaveDays === 1 ? '' : 's'} Deducted
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-2 text-center text-[11px]">
+                    <div className="p-2 rounded-lg bg-white border border-slate-200">
+                      <span className="text-[9px] text-slate-400 font-bold uppercase block">
+                        Calendar
+                      </span>
+                      <strong className="text-navy text-sm">{leaveCalc.totalCalendarDays}d</strong>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white border border-slate-200">
+                      <span className="text-[9px] text-rose-500 font-bold uppercase block">
+                        Sundays Excl.
+                      </span>
+                      <strong className="text-rose-700 text-sm">-{leaveCalc.excludedSundays}d</strong>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white border border-slate-200">
+                      <span className="text-[9px] text-amber-600 font-bold uppercase block">
+                        Bank Hol. Excl.
+                      </span>
+                      <strong className="text-amber-700 text-sm">
+                        -{leaveCalc.excludedBankHolidays}d
+                      </strong>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white border border-slate-200">
+                      <span className="text-[9px] text-teal font-bold uppercase block">
+                        Saturdays Incl.
+                      </span>
+                      <strong className="text-teal text-sm">{leaveCalc.countedSaturdays}d</strong>
+                    </div>
+                  </div>
+
+                  {leaveCalc.excludedHolidayItems.length > 0 && (
+                    <div className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                      <strong>Bank Holidays in range:</strong>{' '}
+                      {leaveCalc.excludedHolidayItems
+                        .map(
+                          (h) =>
+                            `${h.name} (${formatShortIsoDate(h.date)}${
+                              h.overlapsSunday ? ' — already Sunday' : ' — excluded'
+                            })`
+                        )
+                        .join(', ')}
+                    </div>
+                  )}
+
+                  {/* Balance Impact Preview */}
+                  <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200">
+                    <span className="text-slate-600">
+                      {leaveType} Balance: <strong>{selectedCategoryRemaining}d</strong> →{' '}
+                      <strong className={projectedExcessLop > 0 ? 'text-rose-600' : 'text-emerald-700'}>
+                        {projectedRemaining}d after approval
+                      </strong>
+                    </span>
+                    {projectedExcessLop > 0 && (
+                      <span className="font-bold text-rose-600">
+                        +{projectedExcessLop}d LOP (Exceeds Quota)
+                      </span>
+                    )}
+                  </div>
+
+                  {leaveCalc.deductedLeaveDays === 0 && (
+                    <div className="text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2">
+                      Selected range contains only Sundays / official bank holidays (0 leave days). Please select at least one working day.
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                  {leaveCalc.error}
+                </div>
+              )}
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
@@ -507,10 +845,13 @@ export const TeacherHrAndApprovalsScreen: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2 rounded-xl bg-[#176B87] hover:bg-[#125870] text-white font-bold flex items-center justify-center space-x-1.5 cursor-pointer"
+                  disabled={!leaveCalc.isValid || leaveCalc.deductedLeaveDays <= 0}
+                  className="flex-1 py-2 rounded-xl bg-[#176B87] hover:bg-[#125870] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold flex items-center justify-center space-x-1.5 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Send to Principal</span>
+                  <span>
+                    Send ({leaveCalc.deductedLeaveDays}d) to Principal
+                  </span>
                 </button>
               </div>
             </form>

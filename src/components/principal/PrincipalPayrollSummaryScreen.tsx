@@ -282,6 +282,12 @@ export const PrincipalPayrollSummaryScreen: React.FC<PrincipalPayrollSummaryScre
                       <span>
                         Cycle: <strong>{rec.monthYear}</strong>
                       </span>
+                      <span>
+                        Paid: <strong>{rec.paidDays ?? Math.max(0, 30 - (rec.lopDays ?? 0))}d</strong> • LOP:{' '}
+                        <strong className={(rec.lopDays ?? 0) > 0 ? 'text-rose-600' : 'text-slate-700'}>
+                          {rec.lopDays ?? 0}d
+                        </strong>
+                      </span>
                       {rec.utrNumber && (
                         <span className="font-mono text-emerald-700 font-bold">
                           UTR: {rec.utrNumber} ({rec.disbursedAt})
@@ -316,6 +322,8 @@ export const PrincipalPayrollSummaryScreen: React.FC<PrincipalPayrollSummaryScre
                           bankName: rec.bankName,
                           accountNumberMasked: rec.accountNumberMasked,
                           ifscCode: rec.ifscCode,
+                          paidDays: rec.paidDays ?? Math.max(0, 30 - (rec.lopDays ?? 0)),
+                          lopDays: rec.lopDays ?? 0,
                           monthYear: rec.monthYear,
                           status: rec.status,
                           utrNumber: rec.utrNumber,

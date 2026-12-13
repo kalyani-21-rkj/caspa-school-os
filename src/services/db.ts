@@ -52,7 +52,14 @@ import {
   AlumniProfileRecord,
   CampusEventClubRecord,
   StudentTeacherApprovalRequest,
+  BankHolidayItem,
 } from '../types';
+import {
+  DEFAULT_OFFICIAL_BANK_HOLIDAYS,
+  calculateLeaveDays,
+  formatShortIsoDate,
+  getEffectiveLeaveDays,
+} from '../utils/leaveCalculator';
 
 export const USERS: Record<string, UserProfile> = {
   STUDENT: {
@@ -1544,6 +1551,8 @@ export const INITIAL_STAFF_MEMBERS: AdminStaffMember[] = [
       medicalRemaining: 7,
       medicalTotal: 10,
       dutyRemaining: 3,
+      dutyTotal: 6,
+      lopDays: 0,
     },
     todaySchedule: [
       { period: 'Period 1 (08:30 - 09:15)', time: '08:30 AM', classSection: 'Grade 9B Algebra II', room: 'Class Room 204', status: 'COMPLETED' },
@@ -1605,6 +1614,8 @@ export const INITIAL_STAFF_MEMBERS: AdminStaffMember[] = [
       medicalRemaining: 8,
       medicalTotal: 10,
       dutyRemaining: 4,
+      dutyTotal: 6,
+      lopDays: 0,
     },
     todaySchedule: [
       { period: 'Period 2 (09:20 - 10:05)', time: '09:20 AM', classSection: 'Grade 10 Lit (Substitute: Mrs. Higgins)', room: 'Class Room 102', status: 'IN_SESSION' },
@@ -1654,6 +1665,8 @@ export const INITIAL_STAFF_MEMBERS: AdminStaffMember[] = [
       medicalRemaining: 6,
       medicalTotal: 10,
       dutyRemaining: 2,
+      dutyTotal: 6,
+      lopDays: 0,
     },
     todaySchedule: [
       { period: 'Period 1 (08:30 - 09:15)', time: '08:30 AM', classSection: 'AP Physics Practical Mock', room: 'Physics Lab 02', status: 'COMPLETED' },
@@ -2273,7 +2286,17 @@ export const INITIAL_PRINCIPAL_STAFF_LEAVES: PrincipalStaffLeaveItem[] = [
     staffName: 'Mrs. Oswald',
     avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=100&auto=format&fit=crop&q=80',
     leaveType: 'Duty',
-    durationDates: 'Oct 04 (1d)',
+    durationDates: 'Oct 05, 2026 (1d)',
+    startDate: '2026-10-05',
+    endDate: '2026-10-05',
+    totalCalendarDays: 1,
+    excludedSundays: 0,
+    excludedBankHolidays: 0,
+    excludedHolidayNames: [],
+    countedSaturdays: 0,
+    leaveDays: 1,
+    balanceDeducted: false,
+    lopDays: 0,
     designationDept: 'Mathematics Lead • Grade 9B Tutor',
     note: 'State Mathematics Olympiad Jury Panel • Substitute: Mr. Vance',
     status: 'PENDING',
@@ -2285,7 +2308,17 @@ export const INITIAL_PRINCIPAL_STAFF_LEAVES: PrincipalStaffLeaveItem[] = [
     staffName: 'Mr. Charles Davis',
     avatarUrl: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&auto=format&fit=crop&q=80',
     leaveType: 'Casual',
-    durationDates: 'Sep 24–25 (2d)',
+    durationDates: 'Sep 24 – Sep 25, 2026 (2d)',
+    startDate: '2026-09-24',
+    endDate: '2026-09-25',
+    totalCalendarDays: 2,
+    excludedSundays: 0,
+    excludedBankHolidays: 0,
+    excludedHolidayNames: [],
+    countedSaturdays: 0,
+    leaveDays: 2,
+    balanceDeducted: false,
+    lopDays: 0,
     designationDept: 'Grade 10 Tutor • English Dept',
     note: 'Substitute cover confirmed: Mrs. Higgins (P2, P4)',
     status: 'PENDING',
@@ -2297,7 +2330,17 @@ export const INITIAL_PRINCIPAL_STAFF_LEAVES: PrincipalStaffLeaveItem[] = [
     staffName: 'Ms. Rachel Higgins',
     avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&auto=format&fit=crop&q=80',
     leaveType: 'Medical',
-    durationDates: 'Sep 24 (1d)',
+    durationDates: 'Sep 24, 2026 (1d)',
+    startDate: '2026-09-24',
+    endDate: '2026-09-24',
+    totalCalendarDays: 1,
+    excludedSundays: 0,
+    excludedBankHolidays: 0,
+    excludedHolidayNames: [],
+    countedSaturdays: 0,
+    leaveDays: 1,
+    balanceDeducted: false,
+    lopDays: 0,
     designationDept: 'Physics Faculty • AP Level',
     note: '⚠️ Lab session cover pending allocation',
     status: 'PENDING',
@@ -2309,9 +2352,19 @@ export const INITIAL_PRINCIPAL_STAFF_LEAVES: PrincipalStaffLeaveItem[] = [
     staffName: 'Officer Davis',
     avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&auto=format&fit=crop&q=80',
     leaveType: 'Duty',
-    durationDates: 'Sep 26 (Half-day)',
+    durationDates: 'Sep 26, 2026 (1d)',
+    startDate: '2026-09-26',
+    endDate: '2026-09-26',
+    totalCalendarDays: 1,
+    excludedSundays: 0,
+    excludedBankHolidays: 0,
+    excludedHolidayNames: [],
+    countedSaturdays: 1,
+    leaveDays: 1,
+    balanceDeducted: false,
+    lopDays: 0,
     designationDept: 'Campus Safety & Transport Lead',
-    note: 'Regional transport regulatory summit attendance',
+    note: 'Regional transport regulatory summit attendance (Saturday working day)',
     status: 'PENDING',
     appliedAt: '2d ago',
   },
@@ -3287,6 +3340,7 @@ class DatabaseStore {
   principalAgenda: PrincipalAgendaItem[] = [...INITIAL_PRINCIPAL_AGENDA];
   principalCriticalAlerts: PrincipalCriticalAlert[] = [...INITIAL_PRINCIPAL_CRITICAL_ALERTS];
   principalStaffLeaves: PrincipalStaffLeaveItem[] = [...INITIAL_PRINCIPAL_STAFF_LEAVES];
+  bankHolidays: BankHolidayItem[] = [...DEFAULT_OFFICIAL_BANK_HOLIDAYS];
   staffPayrollRecords: StaffPayrollRecord[] = [...INITIAL_STAFF_PAYROLL_RECORDS];
   principalSafeguardingCases: PrincipalSafeguardingCase[] = [...INITIAL_PRINCIPAL_SAFEGUARDING_CASES];
   principalExecutiveApprovals: PrincipalExecutiveApproval[] = [...INITIAL_PRINCIPAL_EXECUTIVE_APPROVALS];
@@ -4420,9 +4474,80 @@ class DatabaseStore {
     return tTask;
   }
 
+  private syncLeaveDurationsWithHolidays() {
+    this.principalStaffLeaves = this.principalStaffLeaves.map((lv) => {
+      if (lv.startDate && lv.endDate) {
+        const calc = calculateLeaveDays(lv.startDate, lv.endDate, this.bankHolidays);
+        if (calc.isValid) {
+          return {
+            ...lv,
+            durationDates: calc.formattedDuration,
+            totalCalendarDays: calc.totalCalendarDays,
+            excludedSundays: calc.excludedSundays,
+            excludedBankHolidays: calc.excludedBankHolidays,
+            excludedHolidayNames: calc.excludedHolidayItems.map(
+              (h) => `${h.name} (${formatShortIsoDate(h.date)})`
+            ),
+            countedSaturdays: calc.countedSaturdays,
+            leaveDays: calc.deductedLeaveDays,
+          };
+        }
+      }
+      return lv;
+    });
+  }
+
+  addBankHoliday(holiday: BankHolidayItem) {
+    const cleanDate = holiday.date.trim();
+    const cleanName = holiday.name.trim();
+    if (!cleanDate || !cleanName) return;
+    const existingIdx = this.bankHolidays.findIndex((h) => h.date === cleanDate);
+    if (existingIdx >= 0) {
+      this.bankHolidays[existingIdx] = {
+        date: cleanDate,
+        name: cleanName,
+        category: holiday.category || 'Bank Holiday',
+      };
+    } else {
+      this.bankHolidays.push({
+        date: cleanDate,
+        name: cleanName,
+        category: holiday.category || 'Bank Holiday',
+      });
+      this.bankHolidays.sort((a, b) => a.date.localeCompare(b.date));
+    }
+    this.syncLeaveDurationsWithHolidays();
+    this.logAudit(
+      this.currentUser?.fullName || 'Dr. Mehta',
+      this.currentUser?.roleType || 'PRINCIPAL',
+      'BANK_HOLIDAY_UPDATE',
+      'HR_POLICY',
+      cleanDate,
+      `Configured official bank holiday: ${cleanName} (${cleanDate})`
+    );
+  }
+
+  removeBankHoliday(date: string) {
+    const target = this.bankHolidays.find((h) => h.date === date);
+    this.bankHolidays = this.bankHolidays.filter((h) => h.date !== date);
+    this.syncLeaveDurationsWithHolidays();
+    if (target) {
+      this.logAudit(
+        this.currentUser?.fullName || 'Dr. Mehta',
+        this.currentUser?.roleType || 'PRINCIPAL',
+        'BANK_HOLIDAY_REMOVE',
+        'HR_POLICY',
+        date,
+        `Removed bank holiday: ${target.name} (${date})`
+      );
+    }
+  }
+
   submitTeacherLeaveRequest(data: {
     leaveType: 'Casual' | 'Medical' | 'Duty';
-    durationDates: string;
+    startDate?: string;
+    endDate?: string;
+    durationDates?: string;
     note: string;
   }) {
     const staffName =
@@ -4432,15 +4557,57 @@ class DatabaseStore {
         ? this.currentUser.designation
         : 'Department of Mathematics • Grade 9B Tutor';
 
+    const matchedStaff =
+      this.staffMembers.find(
+        (s) =>
+          s.fullName.toLowerCase().includes(
+            staffName.replace(/^(mrs\.|mr\.|ms\.|dr\.)\s*/i, '').toLowerCase()
+          ) || s.id === 'stf-1'
+      ) || this.staffMembers[0];
+
+    const calc =
+      data.startDate && data.endDate
+        ? calculateLeaveDays(data.startDate, data.endDate, this.bankHolidays)
+        : null;
+
+    const computedLeaveDays =
+      calc && calc.isValid
+        ? calc.deductedLeaveDays
+        : getEffectiveLeaveDays(
+            {
+              startDate: data.startDate,
+              endDate: data.endDate,
+              durationDates: data.durationDates || '1d',
+            },
+            this.bankHolidays
+          );
+
+    const formattedDuration =
+      calc && calc.isValid
+        ? calc.formattedDuration
+        : data.durationDates || `${computedLeaveDays}d`;
+
     const newLeave: PrincipalStaffLeaveItem = {
       id: `leave-${Date.now()}`,
-      staffId: 'stf-1',
+      staffId: matchedStaff?.id || 'stf-1',
       staffName,
       avatarUrl:
         this.currentUser?.avatarUrl ||
         'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=100&auto=format&fit=crop&q=80',
       leaveType: data.leaveType,
-      durationDates: data.durationDates,
+      durationDates: formattedDuration,
+      startDate: data.startDate,
+      endDate: data.endDate,
+      totalCalendarDays: calc?.isValid ? calc.totalCalendarDays : Math.ceil(computedLeaveDays),
+      excludedSundays: calc?.isValid ? calc.excludedSundays : 0,
+      excludedBankHolidays: calc?.isValid ? calc.excludedBankHolidays : 0,
+      excludedHolidayNames: calc?.isValid
+        ? calc.excludedHolidayItems.map((h) => `${h.name} (${formatShortIsoDate(h.date)})`)
+        : [],
+      countedSaturdays: calc?.isValid ? calc.countedSaturdays : 0,
+      leaveDays: computedLeaveDays,
+      balanceDeducted: false,
+      lopDays: 0,
       designationDept,
       note: data.note,
       status: 'PENDING',
@@ -4453,7 +4620,7 @@ class DatabaseStore {
       'APPLY_STAFF_LEAVE',
       'STAFF',
       newLeave.id,
-      `Submitted ${data.leaveType} leave request for ${data.durationDates}: ${data.note}`
+      `Submitted ${data.leaveType} leave request for ${formattedDuration} (${computedLeaveDays} working days deducted; Sundays & bank holidays excluded): ${data.note}`
     );
     return newLeave;
   }
@@ -4862,25 +5029,134 @@ class DatabaseStore {
   processPrincipalStaffLeave(leaveId: string, action: 'APPROVED' | 'REJECTED', remark?: string) {
     const leave = this.principalStaffLeaves.find(l => l.id === leaveId);
     if (leave) {
+      const prevStatus = leave.status;
+      // Recalculate effective working days dynamically against configured bank holidays
+      if (leave.startDate && leave.endDate) {
+        const calc = calculateLeaveDays(leave.startDate, leave.endDate, this.bankHolidays);
+        if (calc.isValid) {
+          leave.durationDates = calc.formattedDuration;
+          leave.totalCalendarDays = calc.totalCalendarDays;
+          leave.excludedSundays = calc.excludedSundays;
+          leave.excludedBankHolidays = calc.excludedBankHolidays;
+          leave.excludedHolidayNames = calc.excludedHolidayItems.map(
+            (h) => `${h.name} (${formatShortIsoDate(h.date)})`
+          );
+          leave.countedSaturdays = calc.countedSaturdays;
+          leave.leaveDays = calc.deductedLeaveDays;
+        }
+      }
+      const deductDays = getEffectiveLeaveDays(leave, this.bankHolidays);
+      leave.leaveDays = deductDays;
       leave.status = action;
       leave.principalRemark =
         remark ||
         (action === 'APPROVED'
-          ? 'Approved by Principal Dr. Mehta • Substitute roster confirmed'
+          ? `Approved by Principal Dr. Mehta • ${deductDays} working leave day(s) deducted (Sundays & Bank Holidays excluded)`
           : 'Declined due to examination proctoring schedule');
 
-      // Also sync with staff directory if approved
       const matchedStaff = this.staffMembers.find(
         (s) =>
           s.id === leave.staffId ||
-          s.fullName.toLowerCase().includes(leave.staffName.replace('Mrs. ', '').replace('Mr. ', '').toLowerCase())
+          s.fullName
+            .toLowerCase()
+            .includes(
+              leave.staffName.replace(/^(mrs\.|mr\.|ms\.|dr\.)\s*/i, '').toLowerCase()
+            )
       );
-      if (matchedStaff && action === 'APPROVED') {
-        matchedStaff.status = 'ON_LEAVE';
-        matchedStaff.liveStatusText = `Approved Leave (${leave.durationDates})`;
+
+      if (matchedStaff) {
+        if (!matchedStaff.leaveBalances) {
+          matchedStaff.leaveBalances = {
+            casualRemaining: 5,
+            casualTotal: 8,
+            medicalRemaining: 7,
+            medicalTotal: 10,
+            dutyRemaining: 3,
+            dutyTotal: 6,
+            lopDays: 0,
+          };
+        }
+
+        const lb = matchedStaff.leaveBalances;
+
+        if (action === 'APPROVED' && !leave.balanceDeducted) {
+          let excessLop = 0;
+          if (leave.leaveType === 'Casual') {
+            if (lb.casualRemaining >= deductDays) {
+              lb.casualRemaining = Number((lb.casualRemaining - deductDays).toFixed(1));
+            } else {
+              excessLop = Number((deductDays - lb.casualRemaining).toFixed(1));
+              lb.casualRemaining = 0;
+            }
+          } else if (leave.leaveType === 'Medical') {
+            if (lb.medicalRemaining >= deductDays) {
+              lb.medicalRemaining = Number((lb.medicalRemaining - deductDays).toFixed(1));
+            } else {
+              excessLop = Number((deductDays - lb.medicalRemaining).toFixed(1));
+              lb.medicalRemaining = 0;
+            }
+          } else {
+            if (lb.dutyRemaining >= deductDays) {
+              lb.dutyRemaining = Number((lb.dutyRemaining - deductDays).toFixed(1));
+            } else {
+              excessLop = Number((deductDays - lb.dutyRemaining).toFixed(1));
+              lb.dutyRemaining = 0;
+            }
+          }
+
+          leave.balanceDeducted = true;
+          leave.lopDays = excessLop;
+          lb.lopDays = Number(((lb.lopDays || 0) + excessLop).toFixed(1));
+
+          matchedStaff.status = 'ON_LEAVE';
+          matchedStaff.liveStatusText = `Approved Leave (${leave.durationDates})`;
+
+          const payrollRec = this.staffPayrollRecords.find(
+            (r) =>
+              r.staffId === matchedStaff.id ||
+              r.staffName
+                .toLowerCase()
+                .includes(
+                  leave.staffName.replace(/^(mrs\.|mr\.|ms\.|dr\.)\s*/i, '').toLowerCase()
+                )
+          );
+          if (payrollRec) {
+            const totalLop = lb.lopDays || 0;
+            payrollRec.lopDays = totalLop;
+            payrollRec.paidDays = Math.max(0, 30 - totalLop);
+          }
+        } else if (action === 'REJECTED' && prevStatus === 'APPROVED' && leave.balanceDeducted) {
+          const prevLop = leave.lopDays || 0;
+          const restoreQuota = Math.max(0, deductDays - prevLop);
+          if (leave.leaveType === 'Casual') {
+            lb.casualRemaining = Math.min(lb.casualTotal, Number((lb.casualRemaining + restoreQuota).toFixed(1)));
+          } else if (leave.leaveType === 'Medical') {
+            lb.medicalRemaining = Math.min(lb.medicalTotal, Number((lb.medicalRemaining + restoreQuota).toFixed(1)));
+          } else {
+            lb.dutyRemaining = Math.min(lb.dutyTotal ?? 6, Number((lb.dutyRemaining + restoreQuota).toFixed(1)));
+          }
+          lb.lopDays = Math.max(0, Number(((lb.lopDays || 0) - prevLop).toFixed(1)));
+          leave.balanceDeducted = false;
+          leave.lopDays = 0;
+          matchedStaff.status = 'ACTIVE';
+          matchedStaff.liveStatusText = `Present / ${matchedStaff.roomLocation || 'On Campus'}`;
+
+          const payrollRec = this.staffPayrollRecords.find((r) => r.staffId === matchedStaff.id);
+          if (payrollRec) {
+            payrollRec.lopDays = lb.lopDays || 0;
+            payrollRec.paidDays = Math.max(0, 30 - (lb.lopDays || 0));
+          }
+        }
       }
 
-      this.logAudit('Dr. Mehta', 'PRINCIPAL', 'LEAVE_DECISION', 'STAFF', leaveId, `${action} leave for ${leave.staffName} (${leave.durationDates})`);
+      this.logAudit(
+        'Dr. Mehta',
+        'PRINCIPAL',
+        'LEAVE_DECISION',
+        'STAFF',
+        leaveId,
+        `${action} leave for ${leave.staffName} (${leave.durationDates}, ${deductDays} working days)`
+      );
     }
     return leave;
   }

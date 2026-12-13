@@ -31,10 +31,13 @@ export const PrincipalFixedSidebar: React.FC<PrincipalFixedSidebarProps> = ({
     setRole,
     principalCriticalAlerts,
     principalExecutiveApprovals,
+    principalStaffLeaves,
   } = useApp();
 
   const activeAlertsCount = principalCriticalAlerts.filter((a) => a.status === 'ACTIVE').length;
-  const pendingApprovalsCount = principalExecutiveApprovals.filter((a) => a.status === 'PENDING').length;
+  const pendingApprovalsCount =
+    principalExecutiveApprovals.filter((a) => a.status === 'PENDING').length +
+    principalStaffLeaves.filter((l) => l.status === 'PENDING').length;
 
   const navItems = [
     { id: 'home', label: 'Executive Dashboard', icon: LayoutDashboard, badge: 'Live' },

@@ -53,6 +53,7 @@ import {
   AlumniProfileRecord,
   CampusEventClubRecord,
   StudentTeacherApprovalRequest,
+  BankHolidayItem,
 } from '../types';
 import {
   USERS,
@@ -166,7 +167,13 @@ interface AppContextType {
   updateStudentGrade: (studentId: string, score: number | null, note?: string) => void;
   createTask: (title: string, type: 'HOMEWORK' | 'ASSIGNMENT', gradeSection: string, dueDate: string, description?: string) => void;
   gradeStudentTaskSubmission: (teacherTaskId: string, score: number, feedback: string) => void;
-  submitTeacherLeaveRequest: (data: { leaveType: 'Casual' | 'Medical' | 'Duty'; durationDates: string; note: string }) => void;
+  submitTeacherLeaveRequest: (data: {
+    leaveType: 'Casual' | 'Medical' | 'Duty';
+    startDate?: string;
+    endDate?: string;
+    durationDates?: string;
+    note: string;
+  }) => void;
   sendParentMessage: (parentId: string, replyText: string) => void;
 
   // Admin & School-wide Enterprise data
@@ -240,6 +247,9 @@ interface AppContextType {
   principalAgenda: PrincipalAgendaItem[];
   principalCriticalAlerts: PrincipalCriticalAlert[];
   principalStaffLeaves: PrincipalStaffLeaveItem[];
+  bankHolidays: BankHolidayItem[];
+  addBankHoliday: (holiday: BankHolidayItem) => void;
+  removeBankHoliday: (date: string) => void;
   staffPayrollRecords: StaffPayrollRecord[];
   principalSafeguardingCases: PrincipalSafeguardingCase[];
   principalExecutiveApprovals: PrincipalExecutiveApproval[];
@@ -573,6 +583,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [principalAgenda, setPrincipalAgenda] = useState<PrincipalAgendaItem[]>([...INITIAL_PRINCIPAL_AGENDA]);
   const [principalCriticalAlerts, setPrincipalCriticalAlerts] = useState<PrincipalCriticalAlert[]>([...INITIAL_PRINCIPAL_CRITICAL_ALERTS]);
   const [principalStaffLeaves, setPrincipalStaffLeaves] = useState<PrincipalStaffLeaveItem[]>([...INITIAL_PRINCIPAL_STAFF_LEAVES]);
+  const [bankHolidays, setBankHolidays] = useState<BankHolidayItem[]>([...db.bankHolidays]);
   const [staffPayrollRecords, setStaffPayrollRecords] = useState<StaffPayrollRecord[]>([...INITIAL_STAFF_PAYROLL_RECORDS]);
   const [principalSafeguardingCases, setPrincipalSafeguardingCases] = useState<PrincipalSafeguardingCase[]>([...INITIAL_PRINCIPAL_SAFEGUARDING_CASES]);
   const [principalExecutiveApprovals, setPrincipalExecutiveApprovals] = useState<PrincipalExecutiveApproval[]>([...INITIAL_PRINCIPAL_EXECUTIVE_APPROVALS]);
@@ -842,13 +853,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const submitTeacherLeaveRequest = (data: {
     leaveType: 'Casual' | 'Medical' | 'Duty';
-    durationDates: string;
+    startDate?: string;
+    endDate?: string;
+    durationDates?: string;
     note: string;
   }) => {
     const leave = db.submitTeacherLeaveRequest(data);
     setPrincipalStaffLeaves([...db.principalStaffLeaves]);
     setAuditLogs([...db.auditLogs]);
-    showToast(`Leave request (${leave.durationDates}) sent to Principal for approval`);
+    showToast(
+      `Leave request (${leave.durationDates} • ${leave.leaveDays ?? 1} working day(s)) sent to Principal for approval`
+    );
+  };
+
+  const addBankHoliday = (holiday: BankHolidayItem) => {
+    db.addBankHoliday(holiday);
+    setBankHolidays([...db.bankHolidays]);
+    setPrincipalStaffLeaves([...db.principalStaffLeaves]);
+    setAuditLogs([...db.auditLogs]);
+    showToast(`Added official bank holiday: ${holiday.name} (${holiday.date})`);
+  };
+
+  const removeBankHoliday = (date: string) => {
+    db.removeBankHoliday(date);
+    setBankHolidays([...db.bankHolidays]);
+    setPrincipalStaffLeaves([...db.principalStaffLeaves]);
+    setAuditLogs([...db.auditLogs]);
+    showToast(`Removed bank holiday (${date}) • Leave calculations updated`);
   };
 
   // Parent Comms
@@ -1049,8 +1080,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (res) {
       setPrincipalStaffLeaves([...db.principalStaffLeaves]);
       setStaffMembers([...db.staffMembers]);
+      setStaffPayrollRecords([...db.staffPayrollRecords]);
       setAuditLogs([...db.auditLogs]);
-      showToast(`Staff leave for ${res.staffName} marked as ${action} (Synced to Teacher Account)`);
+      showToast(
+        `Staff leave for ${res.staffName} (${res.leaveDays ?? 1} working day(s)) marked as ${action} (Synced to Teacher & Balances)`
+      );
     }
   };
 
@@ -2048,6 +2082,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         principalAgenda,
         principalCriticalAlerts,
         principalStaffLeaves,
+        bankHolidays,
+        addBankHoliday,
+        removeBankHoliday,
         staffPayrollRecords,
         principalSafeguardingCases,
         principalExecutiveApprovals,

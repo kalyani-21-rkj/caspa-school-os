@@ -439,6 +439,8 @@ export interface AdminStaffMember {
     medicalRemaining: number;
     medicalTotal: number;
     dutyRemaining: number;
+    dutyTotal?: number;
+    lopDays?: number;
   };
   attendanceRatePercent?: number;
   todaySchedule?: {
@@ -456,6 +458,12 @@ export interface AdminStaffMember {
     lastAuditTimestamp: string;
     emergencyContact: string;
   };
+}
+
+export interface BankHolidayItem {
+  date: string; // YYYY-MM-DD
+  name: string;
+  category?: 'National' | 'Bank Holiday' | 'Regional';
 }
 
 export interface FeeInvoiceItem {
@@ -514,6 +522,16 @@ export interface PrincipalStaffLeaveItem {
   avatarUrl: string;
   leaveType: 'Casual' | 'Medical' | 'Duty';
   durationDates: string;
+  startDate?: string;
+  endDate?: string;
+  totalCalendarDays?: number;
+  excludedSundays?: number;
+  excludedBankHolidays?: number;
+  excludedHolidayNames?: string[];
+  countedSaturdays?: number;
+  leaveDays?: number;
+  balanceDeducted?: boolean;
+  lopDays?: number;
   designationDept: string;
   note: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -535,6 +553,8 @@ export interface StaffPayrollRecord {
   accountNumberMasked: string;
   ifscCode: string;
   monthYear: string;
+  paidDays?: number;
+  lopDays?: number;
   status: 'PAID_TO_BANK' | 'PENDING_DISBURSEMENT';
   utrNumber?: string;
   disbursedAt?: string;

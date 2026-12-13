@@ -95,7 +95,12 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ 
   const nextClass = displaySlots.find((s) => s.status !== 'COMPLETED') || displaySlots[0];
   const myPayroll = staffPayrollRecords[0];
   const myLatestLeave =
-    principalStaffLeaves.find((l) => l.id === 'leave-oswald-1') || principalStaffLeaves[0];
+    principalStaffLeaves.find(
+      (l) =>
+        l.staffName.toLowerCase().includes(teacherName.toLowerCase()) ||
+        l.staffId === currentUser?.id ||
+        l.id === 'leave-oswald-1'
+    ) || principalStaffLeaves[0];
   const recentStudentSubmissions = teacherTasks.filter((t) => t.latestStudentSubmission);
 
   const handleDraftQuizAi = () => {
@@ -254,6 +259,7 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ 
               }`}
             >
               Principal Status: {myLatestLeave?.status || 'PENDING'}
+              {myLatestLeave?.leaveDays ? ` • ${myLatestLeave.leaveDays} working day(s)` : ''}
             </span>
           </div>
           <ArrowRight className="w-4 h-4 text-slate-400" />
