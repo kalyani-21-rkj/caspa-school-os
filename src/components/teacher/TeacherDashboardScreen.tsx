@@ -24,6 +24,7 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ 
     currentUser,
     classSections,
     teacherClasses,
+    teacherStudents,
     teacherTasks,
     principalStaffLeaves,
     staffPayrollRecords,
@@ -103,6 +104,50 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ 
     ) || principalStaffLeaves[0];
   const recentStudentSubmissions = teacherTasks.filter((t) => t.latestStudentSubmission);
 
+  // Real-time Teacher KPI Computations from App State
+  const totalRosterStudents = teacherStudents.length;
+  const uniqueGradesCount = new Set(
+    teacherStudents.map((s) => s.grade.match(/Grade\s+\d+/i)?.[0] || s.grade)
+  ).size;
+  const uniqueSectionsCount = new Set(teacherStudents.map((s) => s.section)).size;
+  const presentTodayCount = teacherStudents.filter(
+    (s) => s.attendanceStatus === 'PRESENT' || s.attendanceStatus === 'LATE'
+  ).length;
+
+  const totalTasksCount = teacherTasks.length;
+  const activeTasksCount = teacherTasks.filter((t) => t.status !== 'DRAFT').length;
+  const homeworkCount = teacherTasks.filter((t) => t.type === 'HOMEWORK').length;
+  const assignmentCount = teacherTasks.filter((t) => t.type === 'ASSIGNMENT').length;
+  const draftTasksCount = totalTasksCount - activeTasksCount;
+
+  const getStudentCountForSection = (gradeSection: string): number => {
+    const norm = gradeSection.trim().toLowerCase().replace(/^grade\s*/i, '');
+    const exactMatches = teacherStudents.filter((s) => {
+      const secNorm = s.section.trim().toLowerCase();
+      return secNorm === norm || secNorm.replace(/\s+/g, '') === norm.replace(/\s+/g, '');
+    });
+    if (exactMatches.length > 0) return exactMatches.length;
+    const gradeDigits = norm.match(/\d+/)?.[0];
+    if (gradeDigits) {
+      const gradeMatches = teacherStudents.filter(
+        (s) => (s.grade.match(/\d+/)?.[0] || '') === gradeDigits
+      );
+      if (gradeMatches.length > 0) return gradeMatches.length;
+    }
+    return teacherStudents.length;
+  };
+
+  const nextClassStudentCount = nextClass
+    ? getStudentCountForSection(nextClass.gradeSection)
+    : getStudentCountForSection('9B');
+
+  const liveStudentAlerts = teacherStudents.filter(
+    (s) =>
+      Boolean(s.alertType) ||
+      s.attendanceStatus === 'ABSENT' ||
+      (s.unitTestScore !== null && s.unitTestScore < 75)
+  );
+
   const handleDraftQuizAi = () => {
     setIsAiLoading(true);
     setTimeout(() => {
@@ -158,16 +203,23 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ 
         </div>
       </div>
 
-      {/* Top 3 KPI Summary Cards (Image 4) */}
+      {/* Top 3 KPI Summary Cards (Real Live App Data) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Classes Card */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
+        <div
+          onClick={() => onNavigate('classes')}
+          className="bg-white p-5 rounded-xl border border-slate-200 hover:border-teal shadow-xs flex items-center justify-between cursor-pointer transition"
+        >
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Classes
+              Classes ({selectedDay})
             </span>
-            <p className="text-3xl font-extrabold text-navy font-mono mt-1">6</p>
-            <span className="text-xs text-slate-500">periods scheduled</span>
+            <p className="text-3xl font-extrabold text-navy font-mono mt-1">
+              {displaySlots.length}
+            </p>
+            <span className="text-xs text-slate-500">
+              {completedTodayCount} completed • {teacherClasses.length} assigned classes
+            </span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-blue-50 text-sky-600 flex items-center justify-center">
             <Calendar className="w-6 h-6" />
@@ -175,20 +227,27 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ 
         </div>
 
         {/* Students Card */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
+        <div
+          onClick={() => onNavigate('attendance')}
+          className="bg-white p-5 rounded-xl border border-slate-200 hover:border-teal shadow-xs flex items-center justify-between cursor-pointer transition"
+        >
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Students
             </span>
-            <p className="text-3xl font-extrabold text-navy font-mono mt-1">187</p>
-            <span className="text-xs text-slate-500">enrolled across 4 sections</span>
+            <p className="text-3xl font-extrabold text-navy font-mono mt-1">
+              {totalRosterStudents}
+            </p>
+            <span className="text-xs text-slate-500">
+              {uniqueGradesCount} grades ({uniqueSectionsCount} sections) • {presentTodayCount} present
+            </span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-teal-50 text-teal flex items-center justify-center">
             <Users className="w-6 h-6" />
           </div>
         </div>
 
-        {/* Homework to Review Card */}
+        {/* Homework & Tasks Card */}
         <div
           onClick={() => onNavigate('tasks')}
           className="bg-white p-5 rounded-xl border border-slate-200 hover:border-teal shadow-xs flex items-center justify-between cursor-pointer transition"
@@ -198,12 +257,12 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ 
               Homework &amp; Uploads
             </span>
             <p className="text-3xl font-extrabold text-amber-600 font-mono mt-1">
-              {12 + recentStudentSubmissions.length}
+              {totalTasksCount}
             </p>
             <span className="text-xs text-teal font-semibold">
               {recentStudentSubmissions.length > 0
                 ? `${recentStudentSubmissions.length} new student upload ready →`
-                : 'submissions to review'}
+                : `${homeworkCount} homework • ${assignmentCount} assign. (${draftTasksCount} draft)`}
             </span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
@@ -374,7 +433,7 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ 
             <span>•</span>
             <span>{nextClass?.room || 'Room 204'}</span>
             <span>•</span>
-            <span>32 Students</span>
+            <span>{nextClassStudentCount} Students</span>
           </div>
         </div>
 
@@ -535,7 +594,7 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ 
           </div>
         </div>
 
-        {/* Student Alerts (5 cols) (Image 4) */}
+        {/* Student Alerts (5 cols) — Computed Dynamically from Student Roster */}
         <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center space-x-2">
@@ -543,85 +602,66 @@ export const TeacherDashboardScreen: React.FC<TeacherDashboardScreenProps> = ({ 
               <h3 className="font-bold text-navy text-sm">Student Alerts</h3>
             </div>
             <span className="text-[10px] bg-red-100 text-red-700 px-2 py-0.5 rounded font-bold">
-              3 Action Items
+              {liveStudentAlerts.length} Action {liveStudentAlerts.length === 1 ? 'Item' : 'Items'}
             </span>
           </div>
 
           <div className="space-y-3">
-            {/* Marcus Brody */}
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between text-xs">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-xs shrink-0">
-                  MB
-                </div>
-                <div>
-                  <h4 className="font-bold text-navy">Marcus Brody</h4>
-                  <div className="flex items-center space-x-1.5 mt-0.5">
-                    <span className="text-slate-500 text-[11px]">Grade 9B</span>
-                    <span>•</span>
-                    <span className="bg-red-50 text-red-600 px-1.5 py-0.2 rounded font-bold text-[10px]">
-                      Missed HW (x2)
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <button
-                onClick={() => onNavigate('comms')}
-                className="text-xs font-semibold text-teal hover:underline"
-              >
-                Follow Up
-              </button>
-            </div>
+            {liveStudentAlerts.slice(0, 4).map((std) => {
+              const badgeLabel =
+                std.alertDetail ||
+                (std.attendanceStatus === 'ABSENT'
+                  ? 'Marked Absent'
+                  : std.unitTestScore !== null && std.unitTestScore < 75
+                  ? `Score (${std.unitTestScore}%)`
+                  : 'Needs Review');
+              const isCritical = std.alertType === 'MISSED_HW' || std.attendanceStatus === 'ABSENT';
+              const targetTab =
+                std.alertType === 'MISSED_QUIZ' || (std.unitTestScore !== null && std.unitTestScore < 75)
+                  ? 'marks'
+                  : 'comms';
 
-            {/* Sophia Chen */}
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between text-xs">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-full bg-cyan-100 text-cyan-800 font-bold flex items-center justify-center text-xs shrink-0">
-                  SC
-                </div>
-                <div>
-                  <h4 className="font-bold text-navy">Sophia Chen</h4>
-                  <div className="flex items-center space-x-1.5 mt-0.5">
-                    <span className="text-slate-500 text-[11px]">Grade 9B</span>
-                    <span>•</span>
-                    <span className="bg-amber-50 text-amber-700 px-1.5 py-0.2 rounded font-bold text-[10px]">
-                      Attendance (68%)
-                    </span>
+              return (
+                <div
+                  key={std.id}
+                  className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between text-xs"
+                >
+                  <div className="flex items-center space-x-2.5">
+                    <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-xs shrink-0">
+                      {std.avatarInitials}
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-navy">{std.fullName}</h4>
+                      <div className="flex items-center space-x-1.5 mt-0.5">
+                        <span className="text-slate-500 text-[11px]">{std.grade}</span>
+                        <span>•</span>
+                        <span
+                          className={`px-1.5 py-0.2 rounded font-bold text-[10px] ${
+                            isCritical
+                              ? 'bg-red-50 text-red-600'
+                              : 'bg-amber-50 text-amber-700'
+                          }`}
+                        >
+                          {badgeLabel}
+                        </span>
+                      </div>
+                    </div>
                   </div>
+                  <button
+                    onClick={() => onNavigate(targetTab)}
+                    className="text-xs font-semibold text-teal hover:underline cursor-pointer"
+                  >
+                    {targetTab === 'marks' ? 'Review Marks' : 'Follow Up'}
+                  </button>
                 </div>
-              </div>
-              <button
-                onClick={() => onNavigate('comms')}
-                className="text-xs font-semibold text-teal hover:underline"
-              >
-                Send Note
-              </button>
-            </div>
+              );
+            })}
 
-            {/* Devon Patel */}
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between text-xs">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center text-xs shrink-0">
-                  DP
-                </div>
-                <div>
-                  <h4 className="font-bold text-navy">Devon Patel</h4>
-                  <div className="flex items-center space-x-1.5 mt-0.5">
-                    <span className="text-slate-500 text-[11px]">Grade 10A</span>
-                    <span>•</span>
-                    <span className="bg-slate-200 text-slate-700 px-1.5 py-0.2 rounded font-medium text-[10px]">
-                      Missed Quiz
-                    </span>
-                  </div>
-                </div>
+            {liveStudentAlerts.length === 0 && (
+              <div className="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">
+                All {totalRosterStudents} students are on track with no active alerts.
               </div>
-              <button
-                onClick={() => onNavigate('tasks')}
-                className="text-xs font-semibold text-teal hover:underline"
-              >
-                Follow Up
-              </button>
-            </div>
+            )}
           </div>
         </div>
       </div>

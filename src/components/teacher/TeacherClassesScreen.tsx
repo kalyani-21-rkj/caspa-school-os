@@ -36,6 +36,7 @@ export const TeacherClassesScreen: React.FC<TeacherClassesScreenProps> = ({
   const {
     currentUser,
     teacherClasses,
+    teacherStudents,
     masterTimetable,
     availableTimetableWeeks,
     activeTimetableWeek,
@@ -87,6 +88,23 @@ export const TeacherClassesScreen: React.FC<TeacherClassesScreenProps> = ({
 
   const completedDayCount = dayPublishedSlots.filter((s) => s.status === 'COMPLETED').length;
   const nextActiveSlot = dayPublishedSlots.find((s) => s.status !== 'COMPLETED') || dayPublishedSlots[0];
+
+  const getStudentCountForSection = (gradeSection: string): number => {
+    const norm = gradeSection.trim().toLowerCase().replace(/^grade\s*/i, '');
+    const exactMatches = teacherStudents.filter((s) => {
+      const secNorm = s.section.trim().toLowerCase();
+      return secNorm === norm || secNorm.replace(/\s+/g, '') === norm.replace(/\s+/g, '');
+    });
+    if (exactMatches.length > 0) return exactMatches.length;
+    const gradeDigits = norm.match(/\d+/)?.[0];
+    if (gradeDigits) {
+      const gradeMatches = teacherStudents.filter(
+        (s) => (s.grade.match(/\d+/)?.[0] || '') === gradeDigits
+      );
+      if (gradeMatches.length > 0) return gradeMatches.length;
+    }
+    return teacherStudents.length;
+  };
 
   return (
     <div className="space-y-6">
@@ -284,7 +302,9 @@ export const TeacherClassesScreen: React.FC<TeacherClassesScreenProps> = ({
                   </div>
                   <div className="flex items-center space-x-1.5">
                     <Users className="w-3.5 h-3.5 text-slate-400" />
-                    <span className="font-semibold text-navy">32 students</span>
+                    <span className="font-semibold text-navy">
+                      {getStudentCountForSection(slot.gradeSection)} students
+                    </span>
                   </div>
                 </div>
 
@@ -459,7 +479,9 @@ export const TeacherClassesScreen: React.FC<TeacherClassesScreenProps> = ({
                   </div>
                   <div className="flex items-center space-x-1.5">
                     <Users className="w-3.5 h-3.5 text-slate-400" />
-                    <span className="font-semibold text-navy">{cls.studentCount} students</span>
+                    <span className="font-semibold text-navy">
+                      {getStudentCountForSection(cls.section || cls.grade)} students
+                    </span>
                   </div>
                 </div>
 

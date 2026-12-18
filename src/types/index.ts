@@ -98,6 +98,13 @@ export interface StudentTaskItem {
   submittedAt?: string;
 }
 
+export interface StudyMaterialChapter {
+  time: string;
+  seconds: number;
+  title: string;
+  caption?: string;
+}
+
 export interface StudyMaterialItem {
   id: string;
   title: string;
@@ -108,6 +115,9 @@ export interface StudyMaterialItem {
   uploadedDate: string;
   isNew?: boolean;
   isExternalLink?: boolean;
+  description?: string;
+  videoUrl?: string;
+  chapters?: StudyMaterialChapter[];
 }
 
 export interface StudentAchievement {

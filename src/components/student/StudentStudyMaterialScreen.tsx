@@ -6,28 +6,34 @@ import {
   Play,
   FileText,
   ExternalLink,
-  Sparkles,
-  Filter,
-  Check,
+  Video,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { StudyMaterialItem } from '../../types';
 import { downloadStudyMaterialPdf } from '../../utils/downloadHelper';
+import { VideoLecturePlayerModal } from './VideoLecturePlayerModal';
 
 export const StudentStudyMaterialScreen: React.FC = () => {
   const { currentUser, studyMaterials, libraryBooks, issueOrReturnLibraryBook, showToast } = useApp();
   const [selectedSubject, setSelectedSubject] = useState<string>('ALL');
+  const [formatFilter, setFormatFilter] = useState<'ALL' | 'MP4' | 'DOCS'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeVideoMaterial, setActiveVideoMaterial] = useState<StudyMaterialItem | null>(null);
   const activeStudentLabel = `${currentUser?.fullName || 'Elena Vance'} (9-B)`;
 
   const subjects = ['ALL', 'Mathematics', 'Science', 'English', 'Social'];
+  const allVideoMaterials = studyMaterials.filter((m) => m.format === 'MP4');
 
   const filteredMaterials = studyMaterials.filter((m) => {
     const matchesSubject = selectedSubject === 'ALL' || m.subject === selectedSubject;
+    const matchesFormat =
+      formatFilter === 'ALL' ||
+      (formatFilter === 'MP4' ? m.format === 'MP4' : m.format !== 'MP4');
     const matchesSearch =
       searchQuery.trim() === '' ||
       m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       m.teacher.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesSubject && matchesSearch;
+    return matchesSubject && matchesFormat && matchesSearch;
   });
 
   return (
@@ -46,7 +52,7 @@ export const StudentStudyMaterialScreen: React.FC = () => {
             E-Library &amp; Study Notes
           </h1>
           <p className="text-xs md:text-sm text-slate-500 mt-0.5">
-            {currentUser?.fullName || 'Elena Vance'} • {currentUser?.designation || 'Grade 9B'} • Digital textbooks &amp; lecture notes
+            {currentUser?.fullName || 'Elena Vance'} • {currentUser?.designation || 'Grade 9B'} • Digital textbooks, video lectures &amp; lecture notes
           </p>
         </div>
 
@@ -63,21 +69,49 @@ export const StudentStudyMaterialScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* Subject Filter Pills */}
-        <div className="flex items-center space-x-1.5 overflow-x-auto bg-white p-2 rounded-xl border border-slate-200 shadow-2xs">
-          {subjects.map((s) => (
+        {/* Subject & Format Filter Pills */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-white p-2 rounded-xl border border-slate-200 shadow-2xs">
+          <div className="flex items-center space-x-1.5 overflow-x-auto">
+            {subjects.map((s) => (
+              <button
+                key={s}
+                onClick={() => setSelectedSubject(s)}
+                className={`px-3 py-1.5 text-xs font-bold rounded-lg transition shrink-0 cursor-pointer ${
+                  selectedSubject === s
+                    ? 'bg-[#176B87] text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-600 hover:text-navy hover:bg-slate-200/70'
+                }`}
+              >
+                {s === 'ALL' ? `All Subjects (${studyMaterials.length})` : s}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center space-x-1 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
             <button
-              key={s}
-              onClick={() => setSelectedSubject(s)}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition shrink-0 ${
-                selectedSubject === s
-                  ? 'bg-[#176B87] text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:text-navy hover:bg-slate-200/70'
+              type="button"
+              onClick={() => setFormatFilter('ALL')}
+              className={`px-2.5 py-1.5 text-[11px] font-bold rounded-lg transition cursor-pointer ${
+                formatFilter === 'ALL'
+                  ? 'bg-navy text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {s === 'ALL' ? 'All Subjects (8)' : s}
+              All Formats
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setFormatFilter('MP4')}
+              className={`px-2.5 py-1.5 text-[11px] font-bold rounded-lg transition flex items-center space-x-1 cursor-pointer ${
+                formatFilter === 'MP4'
+                  ? 'bg-red-600 text-white'
+                  : 'bg-red-50 text-red-700 hover:bg-red-100'
+              }`}
+            >
+              <Video className="w-3 h-3" />
+              <span>Video Lectures ({allVideoMaterials.length})</span>
+            </button>
+          </div>
         </div>
 
       {/* Materials Grid */}
@@ -123,10 +157,16 @@ export const StudentStudyMaterialScreen: React.FC = () => {
 
                 {/* Media Icon & Title */}
                 <div className="flex items-start space-x-3">
-                  <div
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isVideo) setActiveVideoMaterial(item);
+                    }}
+                    disabled={!isVideo}
+                    aria-label={isVideo ? `Play ${item.title}` : undefined}
                     className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${
                       isVideo
-                        ? 'bg-red-100 text-red-600'
+                        ? 'bg-red-100 text-red-600 hover:bg-red-200 cursor-pointer transition'
                         : isPdf
                         ? 'bg-blue-100 text-blue-600'
                         : isLink
@@ -138,7 +178,7 @@ export const StudentStudyMaterialScreen: React.FC = () => {
                     {isPdf && <FileText className="w-5 h-5" />}
                     {isDoc && <FileText className="w-5 h-5" />}
                     {isLink && <ExternalLink className="w-5 h-5" />}
-                  </div>
+                  </button>
 
                   <div>
                     <h3 className="font-extrabold text-navy text-sm line-clamp-2 group-hover:text-teal transition">
@@ -150,8 +190,14 @@ export const StudentStudyMaterialScreen: React.FC = () => {
                   </div>
                 </div>
 
+                {item.description && (
+                  <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
+                    {item.description}
+                  </p>
+                )}
+
                 <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-100">
-                  <span>{item.fileSizeOrDuration}</span>
+                  <span>{isVideo ? `${item.fileSizeOrDuration} • HD Video` : item.fileSizeOrDuration}</span>
                   <span>{item.uploadedDate}</span>
                 </div>
               </div>
@@ -177,7 +223,8 @@ export const StudentStudyMaterialScreen: React.FC = () => {
                   </button>
                 ) : isVideo ? (
                   <button
-                    onClick={() => showToast(`Playing video lecture: ${item.title}`)}
+                    type="button"
+                    onClick={() => setActiveVideoMaterial(item)}
                     className="w-full py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold flex items-center justify-center space-x-1.5 transition shadow-xs cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
@@ -206,6 +253,16 @@ export const StudentStudyMaterialScreen: React.FC = () => {
           );
         })}
       </div>
+
+      {/* Video Lecture Player Modal */}
+      <VideoLecturePlayerModal
+        material={activeVideoMaterial}
+        allVideoMaterials={allVideoMaterials}
+        studentName={currentUser?.fullName || 'Elena Vance'}
+        onClose={() => setActiveVideoMaterial(null)}
+        onSelectVideo={(item) => setActiveVideoMaterial(item)}
+        onNotify={showToast}
+      />
 
       {/* Campus Physical & Digital Library Catalogue & Reservation Desk (Screens #46–#47) */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">

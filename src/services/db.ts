@@ -349,6 +349,34 @@ export const INITIAL_STUDY_MATERIALS: StudyMaterialItem[] = [
     fileSizeOrDuration: '14:20',
     uploadedDate: 'Today',
     isNew: true,
+    description:
+      'Step-by-step laboratory demonstration covering acid-base titration, phenolphthalein endpoint observation, and esterification reaction mechanisms.',
+    chapters: [
+      {
+        time: '00:00',
+        seconds: 0,
+        title: 'Lab Safety & Apparatus Setup',
+        caption: 'Verify burette calibration, clamp alignment, and safety goggles before preparing standard solutions.',
+      },
+      {
+        time: '03:15',
+        seconds: 195,
+        title: 'Acid-Base Titration & Molarity',
+        caption: 'Deliver NaOH dropwise into HCl + phenolphthalein; calculate unknown molarity using M1·V1 = M2·V2.',
+      },
+      {
+        time: '07:40',
+        seconds: 460,
+        title: 'Benzene & Esterification Mechanism',
+        caption: 'Observe delocalized pi-electron stability in aromatic rings and acid-catalyzed ester synthesis.',
+      },
+      {
+        time: '11:10',
+        seconds: 670,
+        title: 'Endpoint Color Shift & Observations',
+        caption: 'A faint persistent pink hue for 30 seconds marks the exact stoichiometric equivalence point.',
+      },
+    ],
   },
   {
     id: 'sm-3',
@@ -377,6 +405,34 @@ export const INITIAL_STUDY_MATERIALS: StudyMaterialItem[] = [
     teacher: 'Dr. Alistair Ross',
     fileSizeOrDuration: '19:45',
     uploadedDate: 'Sep 2, 2026',
+    description:
+      'Visual derivation of the reversible Carnot cycle, P-V indicator loops, thermal reservoir heat transfer, and maximum theoretical efficiency.',
+    chapters: [
+      {
+        time: '00:00',
+        seconds: 0,
+        title: 'First & Second Laws Recap',
+        caption: 'Heat flows spontaneously from high-temperature reservoirs (TH) to low-temperature sinks (TC).',
+      },
+      {
+        time: '04:30',
+        seconds: 270,
+        title: 'Four Reversible Carnot Stages',
+        caption: 'Track isothermal expansion, adiabatic expansion, isothermal compression, and adiabatic compression.',
+      },
+      {
+        time: '10:15',
+        seconds: 615,
+        title: 'P-V Diagram & Net Work Done',
+        caption: 'The enclosed area inside the P-V loop equals net mechanical work output: W = QH - QC.',
+      },
+      {
+        time: '15:20',
+        seconds: 920,
+        title: 'Carnot Efficiency Derivation',
+        caption: 'Maximum ideal efficiency depends strictly on Kelvin temperatures: η = 1 - (TC / TH).',
+      },
+    ],
   },
   {
     id: 'sm-6',
@@ -405,6 +461,38 @@ export const INITIAL_STUDY_MATERIALS: StudyMaterialItem[] = [
     teacher: 'Dr. Katherine Wells',
     fileSizeOrDuration: '1.8 MB',
     uploadedDate: 'Aug 25, 2026',
+  },
+  {
+    id: 'sm-9',
+    title: 'Quadratic Equations & Parabola Graphing',
+    subject: 'Mathematics',
+    format: 'MP4',
+    teacher: 'Mrs. Deborah Hayes',
+    fileSizeOrDuration: '12:30',
+    uploadedDate: 'Today',
+    isNew: true,
+    description:
+      'Interactive visual walkthrough of vertex form, discriminant analysis (b² - 4ac), and plotting parabolic roots on the Cartesian plane.',
+    chapters: [
+      {
+        time: '00:00',
+        seconds: 0,
+        title: 'Standard vs. Vertex Form',
+        caption: 'Convert y = ax² + bx + c into vertex form a(x - h)² + k to locate the axis of symmetry.',
+      },
+      {
+        time: '03:20',
+        seconds: 200,
+        title: 'Discriminant & Root Nature',
+        caption: 'Check Δ = b² - 4ac: Δ > 0 gives two real roots, Δ = 0 gives one tangent root.',
+      },
+      {
+        time: '07:10',
+        seconds: 430,
+        title: 'Quadratic Formula Walkthrough',
+        caption: 'Solve x = (-b ± √(b² - 4ac)) / 2a step-by-step with real coordinate intercepts.',
+      },
+    ],
   },
 ];
 
