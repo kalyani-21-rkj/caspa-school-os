@@ -27,6 +27,8 @@ export const PrincipalPayrollSummaryScreen: React.FC<PrincipalPayrollSummaryScre
 }) => {
   const {
     currentUser,
+    staffMembers,
+    feeInvoices,
     staffPayrollRecords,
     principalDefaulters,
     disburseStaffPayroll,
@@ -53,15 +55,23 @@ export const PrincipalPayrollSummaryScreen: React.FC<PrincipalPayrollSummaryScre
     return matchesStatus && matchesSearch;
   });
 
+  const totalBilled = feeInvoices.reduce((acc, inv) => acc + inv.totalAmount, 0);
+  const totalPaid = feeInvoices.reduce((acc, inv) => acc + inv.paidAmount, 0);
+  const totalOutstanding = feeInvoices.reduce((acc, inv) => acc + inv.balanceDue, 0);
+  const overdueAmount = feeInvoices
+    .filter((inv) => inv.status === 'OVERDUE')
+    .reduce((acc, inv) => acc + inv.balanceDue, 0);
+  const collectionRate = totalBilled > 0 ? ((totalPaid / totalBilled) * 100).toFixed(1) : '0.0';
+
   const handleExportFullReport = () => {
     downloadInstituteFinancePdf({
       fiscalYear: 'FY 2026-27 (October Payroll & Institutional Ledger)',
       principalName: currentUser?.fullName || 'Dr. S. K. Mehta',
-      collectedMtd: 'Rs. 18.2L',
-      outstanding: 'Rs. 4.6L',
-      overdue: 'Rs. 1.2L',
-      collectionRate: '87%',
-      totalPayrollMtd: 'Rs. 42.0L',
+      collectedMtd: `$${totalPaid.toLocaleString()}`,
+      outstanding: `$${totalOutstanding.toLocaleString()}`,
+      overdue: `$${overdueAmount.toLocaleString()}`,
+      collectionRate: `${collectionRate}%`,
+      totalPayrollMtd: `Rs. ${totalNetPayroll.toLocaleString('en-IN')}`,
       defaulters: principalDefaulters.map((d) => ({
         studentName: d.studentName,
         gradeSection: d.gradeSection,
@@ -149,8 +159,12 @@ export const PrincipalPayrollSummaryScreen: React.FC<PrincipalPayrollSummaryScre
             <span>Campus Monthly Mandate</span>
             <CreditCard className="w-4 h-4 text-teal" />
           </div>
-          <div className="text-2xl font-black text-[#0E2C48] mt-1">₹42.0L</div>
-          <div className="text-[11px] text-slate-500 mt-1">96 Total Faculty &amp; Staff</div>
+          <div className="text-2xl font-black text-[#0E2C48] mt-1">
+            ₹{totalNetPayroll.toLocaleString('en-IN')}
+          </div>
+          <div className="text-[11px] text-slate-500 mt-1">
+            {staffMembers.length} Total Faculty &amp; Staff
+          </div>
         </div>
 
         <div className="bg-sky-50/70 p-4 rounded-2xl border border-sky-100 shadow-2xs">

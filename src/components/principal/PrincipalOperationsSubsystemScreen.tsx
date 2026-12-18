@@ -54,6 +54,33 @@ export const PrincipalOperationsSubsystemScreen: React.FC<PrincipalOperationsSub
   const [fleetBroadcastMsg, setFleetBroadcastMsg] = useState('');
   const [isBroadcasting, setIsBroadcasting] = useState(false);
 
+  const activeBusesCount = buses.filter((b) => b.status !== 'IDLE').length;
+  const occupiedBedsCount = hostelBeds.filter((b) => b.studentName !== null).length;
+  const hostelOccupancyPct =
+    hostelBeds.length > 0 ? Math.round((occupiedBedsCount / hostelBeds.length) * 100) : 0;
+  const totalBookCopies = libraryBooks.reduce((sum, b) => sum + b.totalCopies, 0);
+  const availableBookCopies = libraryBooks.reduce((sum, b) => sum + b.availableCopies, 0);
+  const circulationRate =
+    totalBookCopies > 0 ? Math.round((availableBookCopies / totalBookCopies) * 100) : 0;
+  const overdueFinesCount = libraryBooks.filter((b) => b.fineAmount > 0).length;
+  const pendingPoCount = inventoryAssets.filter((a) => a.poStatus !== 'Verified & Active').length;
+
+  const enquiryStageCount = admissionLeads.filter(
+    (l) => l.stage === 'Enquiry' || l.stage === 'Application'
+  ).length;
+  const counsellingStageCount = admissionLeads.filter((l) => l.stage === 'Counselling').length;
+  const testDocStageCount = admissionLeads.filter(
+    (l) => l.stage === 'Doc Verification' || l.stage === 'Entrance Test'
+  ).length;
+  const interviewStageCount = admissionLeads.filter((l) => l.stage === 'Interview').length;
+  const enrolledStageCount = admissionLeads.filter(
+    (l) => l.stage === 'Selected' || l.stage === 'Fee Paid' || l.stage === 'Confirmed'
+  ).length;
+  const admissionConversionPct =
+    admissionLeads.length > 0
+      ? ((enrolledStageCount / admissionLeads.length) * 100).toFixed(1)
+      : '0.0';
+
   // Subsystem metadata
   const subsystemConfigs: Record<
     string,
@@ -68,51 +95,51 @@ export const PrincipalOperationsSubsystemScreen: React.FC<PrincipalOperationsSub
   > = {
     transport: {
       title: 'Transport Fleet & Route Telemetry',
-      tagline: 'Real-time GPS tracking, driver rosters, and speed monitoring across 20 bus corridors',
+      tagline: `Real-time GPS tracking, driver rosters, and speed monitoring across ${buses.length} active bus corridor${buses.length === 1 ? '' : 's'}`,
       icon: Bus,
       leadOfficer: 'Capt. R. Deshmukh (Fleet Commander)',
-      primaryStat: '18/20 Active on Route',
-      secondaryStat: '99.4% On-Time Corridor Rate',
+      primaryStat: `${activeBusesCount}/${buses.length} Active on Route`,
+      secondaryStat: `${buses.filter((b) => b.status === 'DELAYED').length} Delayed Routes`,
     },
     hostel: {
       title: 'Hostel & Residential Boarding',
       tagline: 'Dormitory block occupancy, warden night roll-call rosters, and campus curfew compliance',
       icon: Building,
       leadOfficer: 'Dr. M. Soni (Chief Residential Warden)',
-      primaryStat: '198 / 240 Beds Occupied',
-      secondaryStat: '100% Curfew Verification Today',
+      primaryStat: `${occupiedBedsCount} / ${hostelBeds.length} Beds Occupied`,
+      secondaryStat: `${hostelOccupancyPct}% Occupancy Rate`,
     },
     library: {
       title: 'Library & Learning Commons',
       tagline: 'Physical catalog circulation, digital research portals, and overdue lending recovery',
       icon: BookOpen,
       leadOfficer: 'Ms. Sunita Rao (Chief Librarian)',
-      primaryStat: '94% Circulation Index',
-      secondaryStat: '18 Overdue Lending Notices',
+      primaryStat: `${circulationRate}% Available Index`,
+      secondaryStat: `${overdueFinesCount} Active Fine Accounts`,
     },
     inventory: {
       title: 'Campus Inventory & Supply Chain',
       tagline: 'Science laboratory re-agents, examination stationary, and pending PO executive sign-offs',
       icon: Package,
       leadOfficer: 'Mr. Arvind Gupta (Procurement Lead)',
-      primaryStat: '4 Pending Purchase Orders',
-      secondaryStat: 'Lab Stock Alert Triggered',
+      primaryStat: `${pendingPoCount} Pending Purchase Orders`,
+      secondaryStat: `${inventoryAssets.length} Total Tracked Assets`,
     },
     events: {
       title: 'Auditorium & Events Logistics',
-      tagline: 'Campus facility reservations, guest dignitary security clearances, and AV setup logs',
+      tagline: 'Campus facility reservations, guest dignitary security clearances, and club programs',
       icon: Calendar,
       leadOfficer: 'Mrs. Kavita Nair (Events Coordinator)',
-      primaryStat: '2 Major Events Scheduled',
-      secondaryStat: 'Auditorium Capacity 850',
+      primaryStat: `${campusEventsAndClubs.length} Scheduled Programs`,
+      secondaryStat: `${campusEventsAndClubs.reduce((s, e) => s + e.participantsCount, 0)} Total Participants`,
     },
     admissions: {
       title: 'Admissions & Enrolment Pipeline',
       tagline: 'Candidate CRM funnel, scholarship entrance tests, and Dr. Mehta executive interview queue',
       icon: Users,
       leadOfficer: 'Mr. Pradeep Joshi (Head of Admissions)',
-      primaryStat: '34 Active Enquiries',
-      secondaryStat: '18.3% Pipeline Conversion',
+      primaryStat: `${admissionLeads.length} Active Enquiries`,
+      secondaryStat: `${admissionConversionPct}% Pipeline Conversion`,
     },
   };
 
@@ -218,7 +245,9 @@ export const PrincipalOperationsSubsystemScreen: React.FC<PrincipalOperationsSub
                 <Radio className="w-4 h-4 text-sky-600 animate-pulse" />
                 <span>Executive Fleet Communication Link</span>
               </div>
-              <span className="text-xs text-slate-400">Direct audio & visual ping to all 20 dashboard consoles</span>
+              <span className="text-xs text-slate-400">
+                Direct audio &amp; visual ping to {buses.length} active dashboard console{buses.length === 1 ? '' : 's'}
+              </span>
             </div>
 
             <form onSubmit={handleFleetBroadcast} className="flex gap-2">
@@ -241,47 +270,46 @@ export const PrincipalOperationsSubsystemScreen: React.FC<PrincipalOperationsSub
 
           {/* Bus Fleet Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[
-              { id: 'BUS-01', route: 'Route 1 • North Sector', driver: 'Rajesh Kumar', speed: '38 km/h', status: 'ON_ROUTE', delay: 'On Time', capacity: '42/48' },
-              { id: 'BUS-04', route: 'Route 4 • Oakridge Estate', driver: 'Sukhvinder Singh', speed: '42 km/h', status: 'ON_ROUTE', delay: '+4m delay', capacity: '46/48' },
-              { id: 'BUS-08', route: 'Route 8 • Green Hills Metro', driver: 'Mohammed Ali', speed: '31 km/h', status: 'ON_ROUTE', delay: 'On Time', capacity: '39/48' },
-              { id: 'BUS-11', route: 'Route 11 • West Campus Link', driver: 'Prakash Rao', speed: '0 km/h (At Stop)', status: 'STOP_BOARDING', delay: 'On Time', capacity: '35/48' },
-              { id: 'BUS-14', route: 'Route 14 • Valley Ridge', driver: 'Anil Verma', speed: '0 km/h (Depot)', status: 'MAINTENANCE_DUE', delay: 'Inspection Req', capacity: '0/48' },
-              { id: 'BUS-18', route: 'Route 18 • Science City Ring', driver: 'Harish Nair', speed: '40 km/h', status: 'ON_ROUTE', delay: 'On Time', capacity: '44/48' },
-            ].map((bus) => (
+            {buses.map((bus) => (
               <div
                 key={bus.id}
                 className={`p-4 rounded-2xl border transition ${
-                  bus.status === 'MAINTENANCE_DUE'
+                  bus.status === 'DELAYED'
                     ? 'border-amber-300 bg-amber-50/40'
                     : 'border-slate-200 bg-white shadow-2xs hover:border-teal'
                 }`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center space-x-2">
-                    <span className="font-black text-sm text-[#0E2C48]">{bus.id}</span>
-                    <span className="text-[10px] font-bold text-slate-500">{bus.capacity}</span>
+                    <span className="font-black text-sm text-[#0E2C48]">{bus.busNumber}</span>
+                    <span className="text-[10px] font-bold text-slate-500">
+                      {bus.studentsOnBoard}/{bus.capacity}
+                    </span>
                   </div>
                   <span
                     className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                      bus.status === 'MAINTENANCE_DUE'
+                      bus.status === 'DELAYED'
                         ? 'bg-amber-100 text-amber-800'
                         : 'bg-emerald-100 text-emerald-800'
                     }`}
                   >
-                    {bus.delay}
+                    {bus.status === 'DELAYED' ? `+${bus.etaMinutes}m ETA` : bus.status.replace('_', ' ')}
                   </span>
                 </div>
 
-                <div className="text-xs font-bold text-[#0E2C48]">{bus.route}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">Driver: {bus.driver} • Speed: {bus.speed}</div>
+                <div className="text-xs font-bold text-[#0E2C48]">
+                  {bus.routeNumber} • {bus.routeName}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  Driver: {bus.driverName} • Speed: {bus.speedKmH} km/h
+                </div>
 
                 <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100 text-[11px]">
-                  <span className="text-slate-400">GPS Geo-fence: Normal</span>
+                  <span className="text-slate-400">Next Stop: {bus.nextStop}</span>
                   <button
                     onClick={() => {
-                      dispatchSubsystemAction('transport', 'BUS_PING', `Pinged driver console of ${bus.id}`);
-                      showToast(`Driver ${bus.driver} acknowledge signal received`);
+                      dispatchSubsystemAction('transport', 'BUS_PING', `Pinged driver console of ${bus.busNumber}`);
+                      showToast(`Driver ${bus.driverName} acknowledge signal received`);
                     }}
                     className="font-bold text-teal hover:text-[#0E2C48]"
                   >
@@ -482,44 +510,35 @@ export const PrincipalOperationsSubsystemScreen: React.FC<PrincipalOperationsSub
       {activeModuleId === 'events' && (
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
           <div>
-            <h3 className="font-extrabold text-[#0E2C48] text-base">Auditorium & Major Campus Calendar</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Executive logistical and safety sign-offs for upcoming institutional gatherings</p>
+            <h3 className="font-extrabold text-[#0E2C48] text-base">Auditorium &amp; Major Campus Calendar</h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Executive logistical and safety sign-offs for {campusEventsAndClubs.length} active institutional gatherings &amp; clubs
+            </p>
           </div>
 
           <div className="space-y-4">
-            {[
-              {
-                title: 'Annual Inter-School STEM Symposium & Robotics Olympiad',
-                date: 'November 14, 2026 • 09:00 AM - 04:30 PM',
-                venue: 'Main Auditorium & Science Concourse',
-                attendees: '450 Scholars from 18 Schools',
-                chiefGuest: 'Dr. K. Radhakrishnan (Former Chairman, ISRO)',
-                status: 'Security Clearance Approved',
-              },
-              {
-                title: 'Founders Memorial Day & Annual Cultural Gala',
-                date: 'December 04, 2026 • 05:00 PM - 09:00 PM',
-                venue: 'Central Amphitheatre',
-                attendees: '1,200 Attendees (Parents, Alumni & Faculty)',
-                chiefGuest: 'Hon. Education Secretary',
-                status: 'Logistics Protocol in Review',
-              },
-            ].map((ev, i) => (
-              <div key={i} className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2">
+            {campusEventsAndClubs.map((ev) => (
+              <div key={ev.id} className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-extrabold text-base text-[#0E2C48]">{ev.title}</h4>
-                  <span className="text-xs font-bold text-teal bg-teal/10 px-2.5 py-1 rounded-full">{ev.status}</span>
+                  <h4 className="font-extrabold text-base text-[#0E2C48]">{ev.name}</h4>
+                  <span className="text-xs font-bold text-teal bg-teal/10 px-2.5 py-1 rounded-full">
+                    {ev.category} • {ev.attendanceRate}
+                  </span>
                 </div>
                 <div className="text-xs text-slate-600 font-medium">
-                  <div>Date: <span className="font-bold text-slate-800">{ev.date}</span></div>
-                  <div>Venue: <span className="font-bold text-slate-800">{ev.venue}</span> • {ev.attendees}</div>
-                  <div className="text-sky-700 font-bold mt-1">Dignitary: {ev.chiefGuest}</div>
+                  <div>Schedule: <span className="font-bold text-slate-800">{ev.dateOrSchedule}</span></div>
+                  <div>
+                    Venue: <span className="font-bold text-slate-800">{ev.venue}</span> • {ev.participantsCount} Participants
+                  </div>
+                  <div className="text-sky-700 font-bold mt-1">
+                    Coordinator: {ev.coordinator} • {ev.resultOrAchievement}
+                  </div>
                 </div>
                 <div className="pt-2">
                   <button
                     onClick={() => {
-                      dispatchSubsystemAction('events', 'EVENT_CLEARANCE', `Signed event security and logistical protocol for ${ev.title}`);
-                      showToast(`Safety & logistical clearance authorized for "${ev.title}"`);
+                      dispatchSubsystemAction('events', 'EVENT_CLEARANCE', `Signed event security and logistical protocol for ${ev.name}`);
+                      showToast(`Safety & logistical clearance authorized for "${ev.name}"`);
                     }}
                     className="px-3.5 py-1.5 rounded-xl bg-[#0E2C48] hover:bg-[#123B5D] text-white text-xs font-bold transition shadow-xs"
                   >
@@ -537,21 +556,21 @@ export const PrincipalOperationsSubsystemScreen: React.FC<PrincipalOperationsSub
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-5">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="font-extrabold text-[#0E2C48] text-base">Admissions & Enrolment Funnel (AY 2026-27)</h3>
+              <h3 className="font-extrabold text-[#0E2C48] text-base">Admissions &amp; Enrolment Funnel (AY 2026-27)</h3>
               <p className="text-xs text-slate-500 mt-0.5">Prospect lead tracking and scheduled interviews with Dr. Mehta</p>
             </div>
             <span className="text-xs font-bold text-sky-700 bg-sky-50 px-3 py-1 rounded-full border border-sky-100">
-              34 Active Pipeline Enquiries
+              {admissionLeads.length} Active Pipeline Enquiries
             </span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
             {[
-              { stage: '1. Enquiries', count: 342, bg: 'bg-slate-50' },
-              { stage: '2. Campus Tours', count: 184, bg: 'bg-slate-50' },
-              { stage: '3. Tests Cleared', count: 92, bg: 'bg-slate-50' },
-              { stage: '4. Interviews', count: 34, bg: 'bg-teal/10 text-teal font-black' },
-              { stage: '5. Enrolled', count: 24, bg: 'bg-emerald-50 text-emerald-700 font-black' },
+              { stage: '1. Enquiries', count: enquiryStageCount, bg: 'bg-slate-50' },
+              { stage: '2. Counselling', count: counsellingStageCount, bg: 'bg-slate-50' },
+              { stage: '3. Tests & Docs', count: testDocStageCount, bg: 'bg-slate-50' },
+              { stage: '4. Interviews', count: interviewStageCount, bg: 'bg-teal/10 text-teal font-black' },
+              { stage: '5. Enrolled', count: enrolledStageCount, bg: 'bg-emerald-50 text-emerald-700 font-black' },
             ].map((st) => (
               <div key={st.stage} className={`p-3.5 rounded-xl border border-slate-200 ${st.bg}`}>
                 <div className="text-[10px] uppercase font-bold text-slate-500">{st.stage}</div>
@@ -561,30 +580,31 @@ export const PrincipalOperationsSubsystemScreen: React.FC<PrincipalOperationsSub
           </div>
 
           <div className="pt-2">
-            <h4 className="font-extrabold text-sm text-[#0E2C48] mb-3">Scheduled Principal Candidate Interviews Today</h4>
+            <h4 className="font-extrabold text-sm text-[#0E2C48] mb-3">Live Admissions Pipeline Candidates</h4>
             <div className="space-y-3">
-              {[
-                { time: '02:30 PM', student: 'Aarav Singhania', applyingFor: 'Grade 11 (Science AP Track)', parents: 'Mr. & Mrs. Singhania (VP, Tech Mahindra)', score: '94% in Diagnostic Test' },
-                { time: '04:00 PM', student: 'Zoya Merchant', applyingFor: 'Grade 9 (Secondary Standard)', parents: 'Dr. F. Merchant (Chief of Surgery)', score: '91% in Diagnostic Test' },
-              ].map((cand, idx) => (
-                <div key={idx} className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {admissionLeads.map((cand) => (
+                <div key={cand.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center space-x-2">
-                      <span className="font-bold text-xs text-teal bg-teal/10 px-2 py-0.5 rounded">{cand.time}</span>
-                      <span className="font-bold text-sm text-[#0E2C48]">{cand.student}</span>
-                      <span className="text-xs text-slate-500">({cand.applyingFor})</span>
+                      <span className="font-bold text-xs text-teal bg-teal/10 px-2 py-0.5 rounded">{cand.stage}</span>
+                      <span className="font-bold text-sm text-[#0E2C48]">{cand.candidateName}</span>
+                      <span className="text-xs text-slate-500">({cand.applyingGrade})</span>
                     </div>
-                    <div className="text-xs text-slate-500 mt-1">Parents: {cand.parents} • Assessment: <span className="font-semibold text-emerald-700">{cand.score}</span></div>
+                    <div className="text-xs text-slate-500 mt-1">
+                      Parent: {cand.parentName} • Counsellor: {cand.counsellor} • Assessment:{' '}
+                      <span className="font-semibold text-emerald-700">{cand.testScore}</span>
+                    </div>
                   </div>
 
                   <button
                     onClick={() => {
-                      dispatchSubsystemAction('admissions', 'OFFER_LETTER_GRANTED', `Approved admission offer for ${cand.student} (${cand.applyingFor})`);
-                      showToast(`Offer letter authorized for ${cand.student}`);
+                      advanceAdmissionLead(cand.id);
+                      dispatchSubsystemAction('admissions', 'OFFER_LETTER_GRANTED', `Advanced admission lead ${cand.candidateName} (${cand.applyingGrade})`);
+                      showToast(`Advanced ${cand.candidateName} in Admissions Pipeline`);
                     }}
                     className="px-4 py-2 rounded-xl bg-[#0E2C48] hover:bg-[#123B5D] text-white text-xs font-bold transition shadow-xs shrink-0"
                   >
-                    Authorize Offer Letter
+                    Advance Stage
                   </button>
                 </div>
               ))}

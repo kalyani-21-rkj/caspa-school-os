@@ -32,9 +32,9 @@ export const VicePrincipalLessonPlansScreen: React.FC<VicePrincipalLessonPlansSc
   const [selectedPlanForReview, setSelectedPlanForReview] = useState<VicePrincipalLessonPlan | null>(null);
   const [revisionFeedbackInput, setRevisionFeedbackInput] = useState('');
 
-  const submittedCount = 42;
-  const pendingCount = 8;
-  const approvedCount = 30;
+  const submittedCount = vpLessonPlans.filter((p) => p.status === 'SUBMITTED').length;
+  const pendingCount = vpLessonPlans.filter((p) => p.status === 'NEEDS_REVISION').length;
+  const approvedCount = vpLessonPlans.filter((p) => p.status === 'APPROVED').length;
 
   const filteredPlans = vpLessonPlans.filter((p) => {
     const matchesTab =

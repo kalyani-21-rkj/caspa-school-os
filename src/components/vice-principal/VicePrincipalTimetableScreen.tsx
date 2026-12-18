@@ -43,10 +43,6 @@ export const VicePrincipalTimetableScreen: React.FC<VicePrincipalTimetableScreen
   const [selectedSec, setSelectedSec] = useState('Sec B');
   const [viewMode, setViewMode] = useState<'class' | 'teacher'>('class');
 
-  // Interactive Period State
-  const [p2Assigned, setP2Assigned] = useState(false);
-  const [p4ConflictResolved, setP4ConflictResolved] = useState(false);
-
   // Modals
   const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
   const [overridePeriod, setOverridePeriod] = useState('Period 2 (09:20 - 10:05 AM)');
@@ -57,6 +53,11 @@ export const VicePrincipalTimetableScreen: React.FC<VicePrincipalTimetableScreen
   const [overrideTeacher, setOverrideTeacher] = useState('Mr. Anand Sharma');
 
   const activeConflicts = vpConflicts.filter((c) => c.status === 'ACTIVE');
+  const weekSlotsCount = masterTimetable.filter((s) => s.weekLabel === activeTimetableWeek).length;
+  const coverageRatePct =
+    weekSlotsCount > 0
+      ? Math.max(0, Math.round(((weekSlotsCount - activeConflicts.length) / weekSlotsCount) * 100))
+      : 100;
 
   const days: { day: string; date: string; id: typeof activeScheduleDay; month?: string }[] = [
     { day: 'MON', date: '26', id: 'Monday', month: 'Oct' },
@@ -81,13 +82,12 @@ export const VicePrincipalTimetableScreen: React.FC<VicePrincipalTimetableScreen
     )
     .sort((a, b) => a.period - b.period);
 
-  const handleResolveLabConflict = () => {
-    resolveVpConflict('conf-1', 'Relocated Grade 12 Chemistry to Lab 2 (Annex).');
-    setP4ConflictResolved(true);
-  };
-
-  const handleResolveCoverageGap = () => {
-    resolveVpConflict('conf-2', 'Assigned Ms. Taylor as official substitute teacher.');
+  const handleResolveConflict = (conflictId: string) => {
+    const note =
+      conflictId === 'conf-1'
+        ? 'Relocated Grade 12 Chemistry to Lab 2 (Annex).'
+        : 'Assigned Ms. Taylor as official substitute teacher.';
+    resolveVpConflict(conflictId, note);
   };
 
   const handleSaveOverride = (e: React.FormEvent) => {
@@ -101,7 +101,6 @@ export const VicePrincipalTimetableScreen: React.FC<VicePrincipalTimetableScreen
       unitTopic: overrideTopic,
       day: activeScheduleDay,
     });
-    if (overridePeriod.includes('2')) setP2Assigned(true);
     setIsOverrideModalOpen(false);
   };
 
@@ -194,13 +193,13 @@ export const VicePrincipalTimetableScreen: React.FC<VicePrincipalTimetableScreen
         </div>
       </div>
 
-      {/* 3 KPI Stat Boxes (Matching Image 4) */}
+      {/* 3 KPI Stat Boxes */}
       <div className="grid grid-cols-3 gap-3">
         {/* TOTAL PERIODS */}
         <div className="bg-[#0E2C48] text-white p-3.5 rounded-2xl shadow-xs">
           <div className="text-[10px] uppercase font-bold text-sky-300">Total Periods</div>
           <div className="text-xl sm:text-2xl font-black mt-0.5">
-            210 <span className="text-xs font-normal text-sky-200">/wk</span>
+            {weekSlotsCount} <span className="text-xs font-normal text-sky-200">/wk</span>
           </div>
         </div>
 
@@ -209,7 +208,7 @@ export const VicePrincipalTimetableScreen: React.FC<VicePrincipalTimetableScreen
           <div className="text-[10px] uppercase font-bold text-rose-600">Conflicts</div>
           <div className="text-xl sm:text-2xl font-black text-rose-600 mt-0.5 flex items-center space-x-1">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>{p4ConflictResolved ? '1' : '2'}</span>
+            <span>{activeConflicts.length}</span>
           </div>
         </div>
 
@@ -218,7 +217,7 @@ export const VicePrincipalTimetableScreen: React.FC<VicePrincipalTimetableScreen
           <div className="text-[10px] uppercase font-bold text-sky-600">Coverage</div>
           <div className="text-xl sm:text-2xl font-black mt-0.5 flex items-center space-x-1">
             <CheckCircle2 className="w-4 h-4 text-teal shrink-0" />
-            <span>98%</span>
+            <span>{coverageRatePct}%</span>
           </div>
         </div>
       </div>
@@ -348,7 +347,7 @@ export const VicePrincipalTimetableScreen: React.FC<VicePrincipalTimetableScreen
         })}
       </div>
 
-      {/* CASPA Copilot Timetable Optimization Card (Matching Image 4) */}
+      {/* CASPA Copilot Timetable Optimization Card */}
       <div className="bg-gradient-to-r from-purple-50 to-indigo-50/60 p-4 rounded-2xl border border-purple-200 flex items-center justify-between shadow-2xs">
         <div className="flex items-center space-x-3">
           <div className="w-9 h-9 rounded-xl bg-[#5B3FA3] text-white flex items-center justify-center shrink-0">
@@ -359,19 +358,23 @@ export const VicePrincipalTimetableScreen: React.FC<VicePrincipalTimetableScreen
               Timetable Optimization Ready
             </h4>
             <p className="text-[11px] text-slate-600">
-              CASPA Copilot found 1 quick resolution for room utilization.
+              {activeConflicts.length > 0
+                ? `CASPA Copilot found ${activeConflicts.length} quick resolution(s) for room & coverage utilization.`
+                : 'All rooms and teacher assignments are currently conflict-free.'}
             </p>
           </div>
         </div>
-        <button
-          onClick={handleResolveLabConflict}
-          className="px-3.5 py-1.5 rounded-xl bg-[#5B3FA3] hover:bg-[#4a2e8c] text-white text-xs font-bold transition shadow-xs shrink-0"
-        >
-          Review
-        </button>
+        {activeConflicts.length > 0 && (
+          <button
+            onClick={() => handleResolveConflict(activeConflicts[0].id)}
+            className="px-3.5 py-1.5 rounded-xl bg-[#5B3FA3] hover:bg-[#4a2e8c] text-white text-xs font-bold transition shadow-xs shrink-0"
+          >
+            Resolve Next
+          </button>
+        )}
       </div>
 
-      {/* Scheduling Conflicts (Matching Image 4) */}
+      {/* Scheduling Conflicts */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2 text-rose-600 font-extrabold text-sm sm:text-base">
@@ -379,47 +382,37 @@ export const VicePrincipalTimetableScreen: React.FC<VicePrincipalTimetableScreen
             <span>Scheduling Conflicts</span>
           </div>
           <span className="text-xs font-bold text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full">
-            {p4ConflictResolved ? '1 Active Alert' : '2 Active Alerts'}
+            {activeConflicts.length} Active Alert{activeConflicts.length === 1 ? '' : 's'}
           </span>
         </div>
         <p className="text-xs text-slate-400 font-semibold">Requires Administrative Action</p>
 
         <div className="space-y-3 pt-1">
-          {/* Conflict 1 */}
-          {!p4ConflictResolved && (
-            <div className="p-4 rounded-xl bg-sky-50/70 border border-sky-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h4 className="font-extrabold text-sm text-[#0E2C48]">Lab 3B Double Booking</h4>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Period 4 Grade 11 Physics &amp; Grade 12 Chemistry room clash. Both booked full...
-                </p>
-              </div>
-              <button
-                onClick={handleResolveLabConflict}
-                className="text-xs font-bold text-teal hover:underline flex items-center space-x-1 shrink-0"
+          {activeConflicts.length === 0 ? (
+            <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center space-x-2 text-xs font-bold text-emerald-800">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>All scheduling conflicts have been resolved.</span>
+            </div>
+          ) : (
+            activeConflicts.map((conflict) => (
+              <div
+                key={conflict.id}
+                className="p-4 rounded-xl bg-sky-50/70 border border-sky-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <span>Resolve</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+                <div>
+                  <h4 className="font-extrabold text-sm text-[#0E2C48]">{conflict.title}</h4>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">{conflict.description}</p>
+                </div>
+                <button
+                  onClick={() => handleResolveConflict(conflict.id)}
+                  className="text-xs font-bold text-teal hover:underline flex items-center space-x-1 shrink-0"
+                >
+                  <span>Resolve</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))
           )}
-
-          {/* Conflict 2 */}
-          <div className="p-4 rounded-xl bg-sky-50/70 border border-sky-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h4 className="font-extrabold text-sm text-[#0E2C48]">Coverage Gap</h4>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Grade 10B Period 2 English substitute confirmation pending. Class roster is...
-              </p>
-            </div>
-            <button
-              onClick={handleResolveCoverageGap}
-              className="text-xs font-bold text-teal hover:underline flex items-center space-x-1 shrink-0"
-            >
-              <span>Resolve</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
         </div>
       </div>
 

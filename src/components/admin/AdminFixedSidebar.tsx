@@ -32,27 +32,32 @@ export const AdminFixedSidebar: React.FC<AdminFixedSidebarProps> = ({
     setRole,
     students,
     staffMembers,
+    feeInvoices,
+    buses,
     safetyIncidents,
     approvals,
   } = useApp();
 
   const activeAlertsCount = safetyIncidents.filter((s) => s.status !== 'RESOLVED' && s.status !== 'CLOSED').length;
   const pendingApprovalsCount = approvals.filter((a) => a.status === 'PENDING').length;
+  const totalFeePaid = feeInvoices.reduce((sum, inv) => sum + inv.paidAmount, 0);
+  const totalFeeDue = feeInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
+  const feeRate = totalFeeDue > 0 ? ((totalFeePaid / totalFeeDue) * 100).toFixed(1) : '0.0';
 
   const navItems = [
     { id: 'home', label: 'Admin Overview', icon: LayoutDashboard, badge: 'Live' },
     { id: 'students', label: 'Student Admissions', icon: Users, badge: `${students.length}` },
     { id: 'staff', label: 'Faculty & Staff', icon: UserCheck, badge: `${staffMembers.length}` },
     { id: 'academics', label: 'Curriculum & Timetable', icon: BookOpen, badge: 'Term 2' },
-    { id: 'finance', label: 'Fee Billing & Accounts', icon: CreditCard, badge: '94.2%' },
+    { id: 'finance', label: 'Fee Billing & Accounts', icon: CreditCard, badge: `${feeRate}%` },
     {
       id: 'safety',
       label: 'Safety & Grievance Desk',
       icon: ShieldAlert,
-      badge: `${activeAlertsCount} Alert`,
+      badge: `${activeAlertsCount} Alert${activeAlertsCount === 1 ? '' : 's'}`,
       badgeAlert: activeAlertsCount > 0,
     },
-    { id: 'transport', label: 'School Bus Radar', icon: Bus, badge: '24 Bus' },
+    { id: 'transport', label: 'School Bus Radar', icon: Bus, badge: `${buses.length} Bus${buses.length === 1 ? '' : 'es'}` },
     { id: 'erp-hub', label: 'CRM, Hostel, Library & ERP', icon: GraduationCap, badge: '76 Scr' },
     {
       id: 'approvals',

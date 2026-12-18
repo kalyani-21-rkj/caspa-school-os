@@ -22,7 +22,16 @@ import { useApp } from '../../context/AppContext';
 import { PrincipalOperationsSubsystemScreen } from './PrincipalOperationsSubsystemScreen';
 
 export const PrincipalOperationsScreen: React.FC = () => {
-  const { showToast } = useApp();
+  const {
+    buses,
+    hostelBeds,
+    libraryBooks,
+    inventoryAssets,
+    campusEventsAndClubs,
+    admissionLeads,
+    principalCriticalAlerts,
+    showToast,
+  } = useApp();
 
   const [selectedModule, setSelectedModule] = useState<string | null>(null);
 
@@ -36,12 +45,32 @@ export const PrincipalOperationsScreen: React.FC = () => {
     );
   }
 
+  const activeBusesCount = buses.filter((b) => b.status !== 'IDLE').length;
+  const occupiedBedsCount = hostelBeds.filter((b) => b.studentName !== null).length;
+  const hostelOccupancyPct =
+    hostelBeds.length > 0 ? Math.round((occupiedBedsCount / hostelBeds.length) * 100) : 0;
+
+  const totalBookCopies = libraryBooks.reduce((sum, b) => sum + b.totalCopies, 0);
+  const availableBookCopies = libraryBooks.reduce((sum, b) => sum + b.availableCopies, 0);
+  const libraryAvailabilityPct =
+    totalBookCopies > 0 ? Math.round((availableBookCopies / totalBookCopies) * 100) : 0;
+  const booksWithFinesCount = libraryBooks.filter((b) => b.fineAmount > 0).length;
+
+  const pendingPoCount = inventoryAssets.filter((a) => a.poStatus !== 'Verified & Active').length;
+  const confirmedLeadsCount = admissionLeads.filter(
+    (l) => l.stage === 'Selected' || l.stage === 'Confirmed' || l.stage === 'Fee Paid'
+  ).length;
+  const conversionPct =
+    admissionLeads.length > 0
+      ? ((confirmedLeadsCount / admissionLeads.length) * 100).toFixed(1)
+      : '0.0';
+
   const modules = [
     {
       id: 'transport',
       title: 'Transport',
       icon: Bus,
-      metricPrimary: '18/20 buses active',
+      metricPrimary: `${activeBusesCount}/${buses.length} ${buses.length === 1 ? 'bus' : 'buses'} active`,
       metricSecondary: 'GPS Telemetry On',
       color: 'text-sky-600 bg-sky-50',
     },
@@ -49,74 +78,76 @@ export const PrincipalOperationsScreen: React.FC = () => {
       id: 'hostel',
       title: 'Hostel',
       icon: Building,
-      metricPrimary: '198/240 occupied',
-      metricSecondary: 'Warden on duty',
+      metricPrimary: `${occupiedBedsCount}/${hostelBeds.length} occupied`,
+      metricSecondary: `${hostelOccupancyPct}% bed occupancy`,
       color: 'text-indigo-600 bg-indigo-50',
     },
     {
       id: 'library',
       title: 'Library',
       icon: BookOpen,
-      metricPrimary: '18 overdue books',
-      metricSecondary: 'Circulation 94%',
+      metricPrimary: `${libraryBooks.length} catalogue titles`,
+      metricSecondary: `${libraryAvailabilityPct}% available • ${booksWithFinesCount} fines`,
       color: 'text-teal bg-teal/10',
     },
     {
       id: 'inventory',
       title: 'Inventory',
       icon: Package,
-      metricPrimary: '4 PO requests',
-      metricSecondary: 'Lab stock low',
-      alert: true,
+      metricPrimary: `${pendingPoCount} PO actions`,
+      metricSecondary: `${inventoryAssets.length} tracked assets`,
+      alert: pendingPoCount > 0,
       color: 'text-purple-600 bg-purple-50',
     },
     {
       id: 'events',
       title: 'Events',
       icon: Calendar,
-      metricPrimary: '2 upcoming',
-      metricSecondary: 'Debate & Sports',
+      metricPrimary: `${campusEventsAndClubs.length} active programs`,
+      metricSecondary: 'Events, Sports & Clubs',
       color: 'text-blue-600 bg-blue-50',
     },
     {
       id: 'admissions',
       title: 'Admissions',
       icon: Users,
-      metricPrimary: '34 enquiries',
-      metricSecondary: '18.3% converted',
+      metricPrimary: `${admissionLeads.length} enquiries`,
+      metricSecondary: `${conversionPct}% converted`,
       color: 'text-cyan-600 bg-cyan-50',
     },
   ];
 
+  const activeAlerts = principalCriticalAlerts.filter((a) => a.status === 'ACTIVE');
   const alerts = [
-    {
-      id: 'alt-1',
-      icon: Wrench,
-      title: 'Bus #14 maintenance overdue — schedule mandatory inspection',
-      timeString: '32m ago • Fleet Maintenance',
-      color: 'text-sky-600 bg-sky-50',
-    },
-    {
-      id: 'alt-2',
+    ...activeAlerts.map((a) => ({
+      id: a.id,
       icon: Radio,
-      title: 'Perimeter Gate 3 Biometric Terminal Offline',
-      timeString: '48m ago • Campus Security',
+      title: a.title,
+      timeString: `${a.timeString} • ${a.locationOrDetail}`,
       color: 'text-rose-600 bg-rose-50',
-    },
-    {
-      id: 'alt-3',
-      icon: Droplets,
-      title: 'Hostel Block B water sensor alert — technician notified',
-      timeString: '1h ago • Facilities Dept',
-      color: 'text-blue-600 bg-blue-50',
-    },
-    {
-      id: 'alt-4',
-      icon: CreditCard,
-      title: 'Library fine collection settlement pending for Term 1',
-      timeString: '3h ago • Accounts & Audit',
-      color: 'text-slate-600 bg-slate-100',
-    },
+    })),
+    ...(pendingPoCount > 0
+      ? [
+          {
+            id: 'alt-po',
+            icon: Wrench,
+            title: `${pendingPoCount} procurement purchase order(s) awaiting verification or delivery`,
+            timeString: 'Live • Inventory & Procurement',
+            color: 'text-sky-600 bg-sky-50',
+          },
+        ]
+      : []),
+    ...(booksWithFinesCount > 0
+      ? [
+          {
+            id: 'alt-lib',
+            icon: CreditCard,
+            title: `${booksWithFinesCount} library circulation title(s) have active overdue fines`,
+            timeString: 'Live • Library & Audit',
+            color: 'text-slate-600 bg-slate-100',
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -171,12 +202,12 @@ export const PrincipalOperationsScreen: React.FC = () => {
         <div className="flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-xs shadow-2xs">
           <span className="w-2 h-2 rounded-full bg-teal"></span>
           <span className="text-slate-500 font-medium">Active Buses:</span>
-          <strong className="text-navy">18</strong>
+          <strong className="text-navy">{activeBusesCount} / {buses.length}</strong>
         </div>
         <div className="flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-xs shadow-2xs">
           <span className="w-2 h-2 rounded-full bg-sky-400"></span>
           <span className="text-slate-500 font-medium">Hostel Occupancy:</span>
-          <strong className="text-navy">82%</strong>
+          <strong className="text-navy">{hostelOccupancyPct}%</strong>
         </div>
       </div>
 
@@ -232,7 +263,7 @@ export const PrincipalOperationsScreen: React.FC = () => {
             <h3 className="font-extrabold text-navy text-sm">Operational Alerts</h3>
           </div>
           <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
-            4 Active
+            {alerts.length} Active
           </span>
         </div>
 

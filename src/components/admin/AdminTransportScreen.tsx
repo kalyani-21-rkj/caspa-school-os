@@ -248,7 +248,7 @@ export const AdminTransportScreen: React.FC = () => {
             maskedFields={['Unlinked Student Stop Coordinates', 'Driver Personal Aadhaar']}
           />
           <button
-            onClick={() => showToast('Radio ping sent to all 24 transit drivers')}
+            onClick={() => showToast(`Radio ping sent to all ${fullFleet.length} transit drivers`)}
             className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg bg-[#176B87] hover:bg-[#125870] text-white text-xs font-bold transition shadow-xs cursor-pointer"
           >
             <Radio className="w-4 h-4 text-cyan-200 animate-pulse" />
@@ -289,19 +289,27 @@ export const AdminTransportScreen: React.FC = () => {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[11px] font-bold text-slate-400 uppercase">Active Buses</span>
-              <div className="text-xl font-extrabold text-[#123B5D] mt-0.5">24 Vehicles</div>
+              <div className="text-xl font-extrabold text-[#123B5D] mt-0.5">
+                {fullFleet.filter((b) => b.status === 'ON_ROUTE' || b.status === 'ARRIVED').length} / {fullFleet.length} Vehicles
+              </div>
+            </div>
+            <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
+              <span className="text-[11px] font-bold text-slate-400 uppercase">Students On Board</span>
+              <div className="text-xl font-extrabold text-[#176B87] mt-0.5">
+                {fullFleet.reduce((sum, b) => sum + b.studentsOnBoard, 0)} Students
+              </div>
             </div>
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[11px] font-bold text-slate-400 uppercase">QR/RFID Boarded</span>
-              <div className="text-xl font-extrabold text-[#176B87] mt-0.5">642 Students</div>
-            </div>
-            <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">Route Deviations</span>
-              <div className="text-xl font-extrabold text-emerald-600 mt-0.5">0 Alerts</div>
+              <div className="text-xl font-extrabold text-emerald-600 mt-0.5">
+                {boardingList.filter((b) => b.boardedStatus === 'BOARDED').length} / {boardingList.length} Verified
+              </div>
             </div>
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
               <span className="text-[11px] font-bold text-slate-400 uppercase">Doc Expiry Alert</span>
-              <div className="text-xl font-extrabold text-amber-600 mt-0.5">1 Bus (14d)</div>
+              <div className="text-xl font-extrabold text-amber-600 mt-0.5">
+                {busProfilesDetailed.filter((p) => p.alert).length} Bus{busProfilesDetailed.filter((p) => p.alert).length === 1 ? '' : 'es'}
+              </div>
             </div>
           </div>
 

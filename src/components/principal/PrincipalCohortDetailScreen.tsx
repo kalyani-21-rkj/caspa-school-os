@@ -31,7 +31,7 @@ export const PrincipalCohortDetailScreen: React.FC<PrincipalCohortDetailScreenPr
   cohortName,
   onBack,
 }) => {
-  const { showToast, recordCohortIntervention, staffMembers } = useApp();
+  const { showToast, recordCohortIntervention, students, teacherStudents, classSections } = useApp();
 
   const isGrade9 = cohortName.includes('9');
   const [selectedSection, setSelectedSection] = useState<'ALL' | 'A' | 'B' | 'C' | 'D'>('B');
@@ -45,109 +45,100 @@ export const PrincipalCohortDetailScreen: React.FC<PrincipalCohortDetailScreenPr
   const [isDispatchingNotice, setIsDispatchingNotice] = useState(false);
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'ROSTER' | 'SUBJECTS' | 'INTERVENTION'>('OVERVIEW');
 
+  const cohortStudents = students.filter(
+    (s) => s.grade.toLowerCase() === cohortName.toLowerCase()
+  );
+  const cohortTeacherStudents = cohortStudents.map((std) =>
+    teacherStudents.find((ts) => ts.fullName.toLowerCase() === std.fullName.toLowerCase())
+  );
+  const cohortSectionsRaw = classSections.filter(
+    (sec) => sec.grade.toLowerCase() === cohortName.toLowerCase()
+  );
+
+  const presentOrLate = cohortTeacherStudents.filter(
+    (ts) => ts && (ts.attendanceStatus === 'PRESENT' || ts.attendanceStatus === 'LATE')
+  ).length;
+  const cohortAvgAtt =
+    cohortStudents.length > 0
+      ? `${((presentOrLate / cohortStudents.length) * 100).toFixed(1)}%`
+      : '0.0%';
+
+  const scoredCohort = cohortTeacherStudents.filter(
+    (ts): ts is NonNullable<typeof ts> => Boolean(ts && ts.unitTestScore !== null)
+  );
+  const passedCohort = scoredCohort.filter((ts) => (ts.unitTestScore ?? 0) >= 60).length;
+  const cohortPassVel =
+    scoredCohort.length > 0 ? `${((passedCohort / scoredCohort.length) * 100).toFixed(1)}%` : '0.0%';
+  const remedialCount = scoredCohort.filter((ts) => (ts.unitTestScore ?? 0) < 75).length;
+  const topHonorsCount = scoredCohort.filter((ts) => (ts.unitTestScore ?? 0) >= 85).length;
+
   // Cohort metadata
   const cohortData = {
     name: cohortName,
-    curriculumTrack: isGrade9 ? 'CBSE Secondary Standard • AY 2026-27' : 'AP Honors Secondary Track • AY 2026-27',
-    leadFaculty: isGrade9 ? 'Mrs. Eleanor Oswald (Math Lead)' : 'Mr. Charles Davis (Science Chair)',
-    totalScholars: isGrade9 ? 109 : 88,
-    avgAttendance: isGrade9 ? '87.4%' : '93.2%',
-    passVelocity: isGrade9 ? '78.2%' : '89.4%',
-    remedialCount: isGrade9 ? 14 : 3,
-    topHonorsCount: isGrade9 ? 28 : 42,
-    statutoryAlert: isGrade9 ? 'Section 9B Math Falloff Alert (71% vs 80% Floor)' : null,
+    curriculumTrack: isGrade9 ? 'CBSE Secondary Standard • AY 2026-27' : 'Secondary & AP Track • AY 2026-27',
+    leadFaculty: cohortSectionsRaw[0]?.classTeacher || (isGrade9 ? 'Mrs. Eleanor Oswald (Math Lead)' : 'Dr. Sunita Verma'),
+    totalScholars: cohortStudents.length,
+    avgAttendance: cohortAvgAtt,
+    passVelocity: cohortPassVel,
+    remedialCount,
+    topHonorsCount,
+    statutoryAlert: remedialCount > 0 ? `${cohortName}: ${remedialCount} scholar(s) below 75% benchmark floor` : null,
   };
 
-  const sections = [
-    {
-      id: 'A',
-      name: `${cohortName} - Section A`,
-      tutor: 'Mr. David Finch',
-      room: 'Room 201',
-      students: 28,
-      attendance: '92.1%',
-      avgScore: '86.4%',
-      status: 'STABLE',
-      statusColor: 'text-emerald-700 bg-emerald-50 border-emerald-200',
-    },
-    {
-      id: 'B',
-      name: `${cohortName} - Section B`,
-      tutor: 'Mrs. Eleanor Oswald',
-      room: 'Room 204',
-      students: 27,
-      attendance: '82.5%',
-      avgScore: '71.2%',
-      status: 'ATTENTION (Alg II)',
-      statusColor: 'text-rose-700 bg-rose-50 border-rose-200',
-    },
-    {
-      id: 'C',
-      name: `${cohortName} - Section C`,
-      tutor: 'Ms. Sarah Collins',
-      room: 'Room 208',
-      students: 28,
-      attendance: '89.0%',
-      avgScore: '84.8%',
-      status: 'STABLE',
-      statusColor: 'text-emerald-700 bg-emerald-50 border-emerald-200',
-    },
-    {
-      id: 'D',
-      name: `${cohortName} - Section D`,
-      tutor: 'Dr. Brian Hayes',
-      room: 'Room 212',
-      students: 26,
-      attendance: '91.8%',
-      avgScore: '88.1%',
-      status: 'HONORS TRACK',
-      statusColor: 'text-sky-700 bg-sky-50 border-sky-200',
-    },
-  ];
+  const sections = cohortSectionsRaw.map((sec) => {
+    const secStudents = cohortStudents.filter(
+      (s) => s.section.toLowerCase() === sec.section.toLowerCase()
+    );
+    const secTs = secStudents
+      .map((s) => teacherStudents.find((ts) => ts.fullName.toLowerCase() === s.fullName.toLowerCase()))
+      .filter((ts): ts is NonNullable<typeof ts> => Boolean(ts));
+    const secPresent = secTs.filter(
+      (ts) => ts.attendanceStatus === 'PRESENT' || ts.attendanceStatus === 'LATE'
+    ).length;
+    const secScored = secTs.filter((ts) => ts.unitTestScore !== null);
+    const secAvg =
+      secScored.length > 0
+        ? Math.round(secScored.reduce((sum, ts) => sum + (ts.unitTestScore ?? 0), 0) / secScored.length)
+        : 0;
+    const needsAttention = secAvg > 0 && secAvg < 80;
+    return {
+      id: sec.section,
+      name: `${sec.grade} - Section ${sec.section}`,
+      tutor: sec.classTeacher,
+      room: sec.room,
+      students: secStudents.length,
+      attendance: secStudents.length > 0 ? `${((secPresent / secStudents.length) * 100).toFixed(1)}%` : '0.0%',
+      avgScore: `${secAvg}%`,
+      status: needsAttention ? 'ATTENTION' : secAvg >= 88 ? 'HONORS TRACK' : 'STABLE',
+      statusColor: needsAttention
+        ? 'text-rose-700 bg-rose-50 border-rose-200'
+        : secAvg >= 88
+        ? 'text-sky-700 bg-sky-50 border-sky-200'
+        : 'text-emerald-700 bg-emerald-50 border-emerald-200',
+    };
+  });
 
   const subjectPerformance = [
-    { subject: 'Algebra II / Mathematics', avg: 72, target: 85, lead: 'Mrs. Eleanor Oswald', status: 'CRITICAL_FALLOFF' },
-    { subject: 'Physical Science & Chemistry', avg: 84, target: 82, lead: 'Mr. Charles Davis', status: 'ON_TRACK' },
-    { subject: 'English Literature & Rhetoric', avg: 88, target: 80, lead: 'Ms. Claire Dupont', status: 'ABOVE_TARGET' },
+    { subject: 'Algebra II / Mathematics', avg: 78, target: 85, lead: 'Mrs. Eleanor Oswald', status: 'ON_TRACK' },
+    { subject: 'Physical Science & Chemistry', avg: 84, target: 82, lead: 'Dr. Sunita Verma', status: 'ON_TRACK' },
+    { subject: 'English Literature & Rhetoric', avg: 88, target: 80, lead: 'Mr. Charles Davis', status: 'ABOVE_TARGET' },
     { subject: 'World History & Civics', avg: 81, target: 80, lead: 'Mr. Frank Morrison', status: 'ON_TRACK' },
     { subject: 'Computer Science & Logic', avg: 91, target: 85, lead: 'Dr. Anita Roy', status: 'DISTINCTION' },
   ];
 
-  const atRiskScholars = [
-    {
-      id: 'ts-2',
-      roll: 3,
-      name: 'Marcus Brody',
-      section: '9B',
-      currentScore: '52%',
-      attendance: '79%',
-      concern: 'Failed Quadratic Equations Quiz; 2 HW assignments missing',
-      guardianPhone: '+1 (555) 849-2041',
-      interventionAssigned: 'Peer Tutoring + Lab Remedial',
-    },
-    {
-      id: 'ts-6',
-      roll: 19,
-      name: 'Liam Hemsworth',
-      section: '9B',
-      currentScore: '64%',
-      attendance: '81%',
-      concern: 'Polynomial graphs deficient; needs calculator lab review',
-      guardianPhone: '+1 (555) 670-3849',
-      interventionAssigned: 'Math Remedial Lab',
-    },
-    {
-      id: 'ts-4',
-      roll: 8,
-      name: 'Devon Patel',
-      section: '9B',
-      currentScore: '71%',
-      attendance: '85%',
-      concern: 'Borderline algebra mastery; absent for Unit 3 Test',
-      guardianPhone: '+1 (555) 771-3048',
-      interventionAssigned: 'Test Retake Scheduled',
-    },
-  ];
+  const atRiskScholars = scoredCohort
+    .filter((ts) => (ts.unitTestScore ?? 0) < 80)
+    .map((ts) => ({
+      id: ts.id,
+      roll: ts.rollNo,
+      name: ts.fullName,
+      section: ts.section,
+      currentScore: `${ts.unitTestScore ?? 0}%`,
+      attendance: ts.attendanceStatus,
+      concern: ts.alertDetail || ts.instructorNote || 'Below 80% cohort benchmark in recent unit evaluation',
+      guardianPhone: ts.parentPhone || 'On file',
+      interventionAssigned: 'Targeted Remedial Clinic',
+    }));
 
   const handleCommitIntervention = (e: React.FormEvent) => {
     e.preventDefault();

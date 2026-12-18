@@ -24,6 +24,7 @@ import { PrincipalIncidentCaseScreen } from './PrincipalIncidentCaseScreen';
 
 export const PrincipalSafetyScreen: React.FC = () => {
   const {
+    students,
     principalSafeguardingCases,
     updateSafeguardingCaseStep,
     createSafeguardingCase,
@@ -55,6 +56,14 @@ export const PrincipalSafetyScreen: React.FC = () => {
       />
     );
   }
+
+  const criticalCasesCount = principalSafeguardingCases.filter(
+    (c) => c.severity === 'CRITICAL' && c.currentStep < 4
+  ).length;
+  const openCasesCount = principalSafeguardingCases.filter((c) => c.currentStep < 4).length;
+  const investigatingCasesCount = principalSafeguardingCases.filter(
+    (c) => c.currentStep === 2 || c.currentStep === 3
+  ).length;
 
   const filteredCases = principalSafeguardingCases.filter((c) => {
     if (activeCategory === 'All') return true;
@@ -118,19 +127,19 @@ export const PrincipalSafetyScreen: React.FC = () => {
         <div className="bg-rose-50/70 p-3 rounded-xl border border-rose-200/80 flex items-center space-x-2">
           <span className="w-2 h-2 rounded-full bg-rose-600"></span>
           <span className="text-[10px] font-bold text-rose-900 uppercase">Critical</span>
-          <span className="text-base font-black text-rose-700 ml-auto">1</span>
+          <span className="text-base font-black text-rose-700 ml-auto">{criticalCasesCount}</span>
         </div>
 
         <div className="bg-amber-50/70 p-3 rounded-xl border border-amber-200/80 flex items-center space-x-2">
           <span className="w-2 h-2 rounded-full bg-amber-500"></span>
           <span className="text-[10px] font-bold text-amber-900 uppercase">Open Cases</span>
-          <span className="text-base font-black text-amber-700 ml-auto">3</span>
+          <span className="text-base font-black text-amber-700 ml-auto">{openCasesCount}</span>
         </div>
 
         <div className="bg-sky-50/70 p-3 rounded-xl border border-sky-200/80 flex items-center space-x-2">
           <span className="w-2 h-2 rounded-full bg-sky-500"></span>
           <span className="text-[10px] font-bold text-sky-900 uppercase">Investigating</span>
-          <span className="text-base font-black text-sky-700 ml-auto">2</span>
+          <span className="text-base font-black text-sky-700 ml-auto">{investigatingCasesCount}</span>
         </div>
       </div>
 
@@ -321,7 +330,7 @@ export const PrincipalSafetyScreen: React.FC = () => {
               <h3 className="font-black text-lg text-rose-700">Confirm {emergencyType}</h3>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              This action will trigger campus sirens, lock digital access turnstiles, and broadcast SMS/push alerts to all 1,240 parents and first responders.
+              This action will trigger campus sirens, lock digital access turnstiles, and broadcast SMS/push alerts to all {students.length} enrolled student households and first responders.
             </p>
             <div className="flex space-x-2 pt-2">
               <button

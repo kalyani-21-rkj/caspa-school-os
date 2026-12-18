@@ -26,7 +26,19 @@ interface VicePrincipalDashboardScreenProps {
 export const VicePrincipalDashboardScreen: React.FC<VicePrincipalDashboardScreenProps> = ({
   onNavigate,
 }) => {
-  const { currentUser, vpConflicts, resolveVpConflict, vpLessonPlans, showToast } = useApp();
+  const {
+    currentUser,
+    students,
+    teacherStudents,
+    vpTeachers,
+    vpExams,
+    masterTimetable,
+    activeTimetableWeek,
+    activeScheduleDay,
+    vpConflicts,
+    resolveVpConflict,
+    vpLessonPlans,
+  } = useApp();
 
   const [selectedTerm, setSelectedTerm] = useState('This Term');
   const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
@@ -34,14 +46,48 @@ export const VicePrincipalDashboardScreen: React.FC<VicePrincipalDashboardScreen
   const [selectedRelocationRoom, setSelectedRelocationRoom] = useState('Chemistry Lab 2 (Annex)');
   const [assignedSubstitute, setAssignedSubstitute] = useState('Ms. Taylor (English Dept)');
 
-  const pendingPlansCount = vpLessonPlans.filter(p => p.status === 'SUBMITTED' || p.status === 'NEEDS_REVISION').length;
-  const activeConflicts = vpConflicts.filter(c => c.status === 'ACTIVE');
+  const pendingPlansCount = vpLessonPlans.filter(
+    (p) => p.status === 'SUBMITTED' || p.status === 'NEEDS_REVISION'
+  ).length;
+  const activeConflicts = vpConflicts.filter((c) => c.status === 'ACTIVE');
+
+  const scoredStudents = teacherStudents.filter((s) => s.unitTestScore !== null);
+  const academicAvgNum =
+    scoredStudents.length > 0
+      ? scoredStudents.reduce(
+          (sum, s) => sum + ((s.unitTestScore ?? 0) / (s.maxScore || 100)) * 100,
+          0
+        ) / scoredStudents.length
+      : 0;
+  const academicAvgStr = academicAvgNum.toFixed(1);
+  const passRatePct =
+    scoredStudents.length > 0
+      ? Math.round(
+          (scoredStudents.filter(
+            (s) => ((s.unitTestScore ?? 0) / (s.maxScore || 100)) * 100 >= 60
+          ).length /
+            scoredStudents.length) *
+            100
+        )
+      : 0;
+
+  const todaySlots = masterTimetable.filter(
+    (s) => s.weekLabel === activeTimetableWeek && s.day === activeScheduleDay
+  );
+  const liveSlotsCount = todaySlots.filter((s) => s.status === 'LIVE_NOW').length;
+  const presentTeachersCount = vpTeachers.filter((t) => t.statusText === 'Present').length;
 
   const handleResolveConflict = (conflictId: string) => {
     if (conflictId === 'conf-1') {
-      resolveVpConflict('conf-1', `Relocated Grade 12 Chemistry Practical to ${selectedRelocationRoom}. Lab 3B reserved for Physics.`);
+      resolveVpConflict(
+        'conf-1',
+        `Relocated Grade 12 Chemistry Practical to ${selectedRelocationRoom}. Lab 3B reserved for Physics.`
+      );
     } else {
-      resolveVpConflict('conf-2', `Confirmed ${assignedSubstitute} as official substitute teacher for Grade 10B English Period 2.`);
+      resolveVpConflict(
+        'conf-2',
+        `Confirmed ${assignedSubstitute} as official substitute teacher for Grade 10B English Period 2.`
+      );
     }
     setIsResolveModalOpen(false);
   };
@@ -76,19 +122,21 @@ export const VicePrincipalDashboardScreen: React.FC<VicePrincipalDashboardScreen
         </p>
       </div>
 
-      {/* Top 3 Metric Cards (Matching Image 1) */}
+      {/* Top 3 Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {/* Card 1: Academic Avg */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500">Academic Avg</span>
             <span className="text-[11px] font-black text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-100 flex items-center space-x-0.5">
-              <span>+1.2%</span>
+              <span>{passRatePct}% Pass</span>
             </span>
           </div>
           <div className="mt-2">
-            <div className="text-3xl font-black text-[#0E2C48]">82.4%</div>
-            <div className="text-[11px] text-slate-400 font-medium mt-0.5">Target: 85%</div>
+            <div className="text-3xl font-black text-[#0E2C48]">{academicAvgStr}%</div>
+            <div className="text-[11px] text-slate-400 font-medium mt-0.5">
+              {scoredStudents.length} of {teacherStudents.length || students.length} graded • Target: 85%
+            </div>
           </div>
         </div>
 
@@ -99,8 +147,8 @@ export const VicePrincipalDashboardScreen: React.FC<VicePrincipalDashboardScreen
             <Clock className="w-4 h-4 text-cyan-300" />
           </div>
           <div className="mt-2">
-            <div className="text-3xl font-black text-white">42</div>
-            <div className="text-[11px] text-sky-200 font-medium mt-0.5">7 in progress</div>
+            <div className="text-3xl font-black text-white">{todaySlots.length}</div>
+            <div className="text-[11px] text-sky-200 font-medium mt-0.5">{liveSlotsCount} in progress</div>
           </div>
         </div>
 
@@ -197,7 +245,7 @@ export const VicePrincipalDashboardScreen: React.FC<VicePrincipalDashboardScreen
               <div className="text-[10px] text-slate-400">Mid-Term</div>
             </div>
             <div>
-              <div className="font-extrabold text-teal">82.4%</div>
+              <div className="font-extrabold text-teal">{academicAvgStr}%</div>
               <div className="text-[10px] text-teal font-bold">Current</div>
             </div>
             <div>
@@ -225,54 +273,41 @@ export const VicePrincipalDashboardScreen: React.FC<VicePrincipalDashboardScreen
         </div>
 
         <div className="space-y-2.5">
-          {/* Item 1 */}
-          <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between">
-            <div>
-              <div className="font-extrabold text-xs sm:text-sm text-[#0E2C48]">
-                Grade 10 • Mathematics
+          {vpExams.slice(0, 3).map((exam) => (
+            <div
+              key={exam.id}
+              onClick={() => onNavigate('examinations')}
+              className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between hover:border-teal transition cursor-pointer"
+            >
+              <div>
+                <div className="font-extrabold text-xs sm:text-sm text-[#0E2C48]">
+                  {exam.grade} • {exam.subject}
+                </div>
+                <div className="text-xs text-slate-500 mt-0.5">
+                  {exam.title} • {exam.dateStr}
+                </div>
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">
-                Mid-Term Board Prep • Oct 02
-              </div>
+              <span
+                className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full ${
+                  exam.status === 'ONGOING'
+                    ? 'bg-rose-100 text-rose-800'
+                    : exam.status === 'SCHEDULED'
+                    ? 'bg-sky-100 text-sky-800'
+                    : 'bg-teal/15 text-teal font-black'
+                }`}
+              >
+                {exam.status === 'ONGOING'
+                  ? 'Ongoing'
+                  : exam.status === 'SCHEDULED'
+                  ? 'Scheduled'
+                  : 'Completed'}
+              </span>
             </div>
-            <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800">
-              Ongoing
-            </span>
-          </div>
-
-          {/* Item 2 */}
-          <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between">
-            <div>
-              <div className="font-extrabold text-xs sm:text-sm text-[#0E2C48]">
-                Grade 11 • Physics Lab
-              </div>
-              <div className="text-xs text-slate-500 mt-0.5">
-                Practical Evaluation • Oct 08
-              </div>
-            </div>
-            <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-sky-100 text-sky-800">
-              Scheduled
-            </span>
-          </div>
-
-          {/* Item 3 */}
-          <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between">
-            <div>
-              <div className="font-extrabold text-xs sm:text-sm text-[#0E2C48]">
-                Grade 9 • English Literature
-              </div>
-              <div className="text-xs text-slate-500 mt-0.5">
-                Diagnostic Mock • Sep 22
-              </div>
-            </div>
-            <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-teal/15 text-teal font-black">
-              Completed
-            </span>
-          </div>
+          ))}
         </div>
       </div>
 
-      {/* Teacher Overview (Matching Image 1) */}
+      {/* Teacher Overview */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2 text-xs font-bold text-[#0E2C48]">
@@ -280,74 +315,60 @@ export const VicePrincipalDashboardScreen: React.FC<VicePrincipalDashboardScreen
             <h3 className="font-extrabold text-sm sm:text-base">Teacher Overview</h3>
           </div>
           <span className="text-xs font-bold text-sky-800 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200">
-            48 Active
+            {presentTeachersCount} / {vpTeachers.length} Active
           </span>
         </div>
 
         <div className="space-y-2">
-          {/* Eleanor Oswald */}
-          <div
-            onClick={() => onNavigate('teachers')}
-            className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between hover:border-teal transition cursor-pointer"
-          >
-            <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 rounded-full bg-sky-100 text-sky-800 font-extrabold text-xs flex items-center justify-center">
-                EO
+          {vpTeachers.slice(0, 3).map((teacher) => {
+            const initials = teacher.name
+              .replace(/^(Mrs\.|Mr\.|Ms\.|Dr\.)\s+/i, '')
+              .split(' ')
+              .map((n) => n[0])
+              .join('')
+              .slice(0, 2)
+              .toUpperCase();
+            const isOnLeave = teacher.statusText === 'On Leave';
+            return (
+              <div
+                key={teacher.id}
+                onClick={() => onNavigate('teachers')}
+                className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between hover:border-teal transition cursor-pointer"
+              >
+                <div className="flex items-center space-x-3">
+                  <div
+                    className={`w-9 h-9 rounded-full font-extrabold text-xs flex items-center justify-center ${
+                      isOnLeave ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'
+                    }`}
+                  >
+                    {initials}
+                  </div>
+                  <div>
+                    <div className="font-bold text-xs sm:text-sm text-[#0E2C48]">{teacher.name}</div>
+                    <div className="text-xs text-slate-500">
+                      {teacher.subjectRole} ({teacher.grades})
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center space-x-1 ${
+                    isOnLeave ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isOnLeave ? 'bg-rose-500' : 'bg-emerald-500'
+                    }`}
+                  />
+                  <span>{teacher.statusText}</span>
+                </span>
               </div>
-              <div>
-                <div className="font-bold text-xs sm:text-sm text-[#0E2C48]">Mrs. Eleanor Oswald</div>
-                <div className="text-xs text-slate-500">Mathematics (Grades 9, 10)</div>
-              </div>
-            </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 flex items-center space-x-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <span>Present</span>
-            </span>
-          </div>
-
-          {/* Charles Davis */}
-          <div
-            onClick={() => onNavigate('teachers')}
-            className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between hover:border-teal transition cursor-pointer"
-          >
-            <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-800 font-extrabold text-xs flex items-center justify-center">
-                CD
-              </div>
-              <div>
-                <div className="font-bold text-xs sm:text-sm text-[#0E2C48]">Mr. Charles Davis</div>
-                <div className="text-xs text-slate-500">English Lit (Grades 10, 11)</div>
-              </div>
-            </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 flex items-center space-x-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-              <span>On Leave</span>
-            </span>
-          </div>
-
-          {/* Rachel Higgins */}
-          <div
-            onClick={() => onNavigate('teachers')}
-            className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between hover:border-teal transition cursor-pointer"
-          >
-            <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 rounded-full bg-teal/15 text-teal font-extrabold text-xs flex items-center justify-center">
-                RH
-              </div>
-              <div>
-                <div className="font-bold text-xs sm:text-sm text-[#0E2C48]">Ms. Rachel Higgins</div>
-                <div className="text-xs text-slate-500">Physics &amp; STEM (Grades 11, 12)</div>
-              </div>
-            </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 flex items-center space-x-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <span>Present</span>
-            </span>
-          </div>
+            );
+          })}
         </div>
       </div>
 
-      {/* Scheduling Conflicts (Matching Image 1) */}
+      {/* Scheduling Conflicts */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2 text-rose-600 font-extrabold text-sm sm:text-base">
@@ -355,47 +376,54 @@ export const VicePrincipalDashboardScreen: React.FC<VicePrincipalDashboardScreen
             <span>Scheduling Conflicts</span>
           </div>
           <span className="text-xs font-bold text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full">
-            {activeConflicts.length} Alerts
+            {activeConflicts.length} Alert{activeConflicts.length === 1 ? '' : 's'}
           </span>
         </div>
 
         <div className="space-y-3">
-          {/* Conflict 1 */}
-          <div className="p-4 rounded-xl bg-rose-50/80 border border-rose-200 flex items-start space-x-3">
-            <div className="w-8 h-8 rounded-full bg-rose-600 text-white flex items-center justify-center shrink-0 font-bold mt-0.5">
-              !
+          {activeConflicts.length === 0 ? (
+            <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center space-x-3 text-xs font-bold text-emerald-800">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+              <span>All scheduling conflicts have been resolved for {activeScheduleDay}.</span>
             </div>
-            <div>
-              <h4 className="font-extrabold text-sm text-[#0E2C48]">Lab 3B Double Booking</h4>
-              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                Grade 11 Physics &amp; Grade 12 Chemistry overlap during Period 4 today.
-              </p>
-            </div>
-          </div>
-
-          {/* Conflict 2 */}
-          <div className="p-4 rounded-xl bg-sky-50/80 border border-sky-200 flex items-start space-x-3">
-            <div className="w-8 h-8 rounded-full bg-[#123B5D] text-white flex items-center justify-center shrink-0 mt-0.5">
-              <Users className="w-4 h-4" />
-            </div>
-            <div>
-              <h4 className="font-extrabold text-sm text-[#0E2C48]">Coverage Gap: Grade 10B</h4>
-              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                Period 2 English substitute pending confirmation for Mr. Davis.
-              </p>
-            </div>
-          </div>
+          ) : (
+            activeConflicts.map((conflict) => (
+              <div
+                key={conflict.id}
+                className={`p-4 rounded-xl border flex items-start space-x-3 ${
+                  conflict.severity === 'CRITICAL'
+                    ? 'bg-rose-50/80 border-rose-200'
+                    : 'bg-sky-50/80 border-sky-200'
+                }`}
+              >
+                <div
+                  className={`w-8 h-8 rounded-full text-white flex items-center justify-center shrink-0 font-bold mt-0.5 ${
+                    conflict.severity === 'CRITICAL' ? 'bg-rose-600' : 'bg-[#123B5D]'
+                  }`}
+                >
+                  {conflict.severity === 'CRITICAL' ? '!' : <Users className="w-4 h-4" />}
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-sm text-[#0E2C48]">{conflict.title}</h4>
+                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{conflict.description}</p>
+                </div>
+              </div>
+            ))
+          )}
         </div>
 
-        <button
-          onClick={() => {
-            setIsResolveModalOpen(true);
-          }}
-          className="w-full py-2.5 rounded-xl bg-[#0E2C48] hover:bg-[#123B5D] text-white text-xs font-bold flex items-center justify-center space-x-2 transition shadow-xs"
-        >
-          <Sliders className="w-4 h-4 text-cyan-300" />
-          <span>Resolve Conflicts</span>
-        </button>
+        {activeConflicts.length > 0 && (
+          <button
+            onClick={() => {
+              setActiveConflictId(activeConflicts[0].id);
+              setIsResolveModalOpen(true);
+            }}
+            className="w-full py-2.5 rounded-xl bg-[#0E2C48] hover:bg-[#123B5D] text-white text-xs font-bold flex items-center justify-center space-x-2 transition shadow-xs"
+          >
+            <Sliders className="w-4 h-4 text-cyan-300" />
+            <span>Resolve Conflicts</span>
+          </button>
+        )}
       </div>
 
       {/* Ask CASPA AI Card (Matching Image 1) */}

@@ -20,7 +20,15 @@ import { useApp } from '../../context/AppContext';
 import { PrincipalCohortDetailScreen } from './PrincipalCohortDetailScreen';
 
 export const PrincipalAcademicsScreen: React.FC = () => {
-  const { showToast, principalExecutiveApprovals, processExecutiveApprovalAction } = useApp();
+  const {
+    showToast,
+    students,
+    teacherStudents,
+    staffMembers,
+    classSections,
+    principalExecutiveApprovals,
+    processExecutiveApprovalAction,
+  } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<'overview' | 'timetable' | 'exams' | 'curriculum' | 'teachers'>('overview');
   const [selectedCampus, setSelectedCampus] = useState('Main Campus • AY 2026-27');
@@ -36,9 +44,65 @@ export const PrincipalAcademicsScreen: React.FC = () => {
     );
   }
 
-  const academicApprovals = principalExecutiveApprovals.filter(
-    (a) => a.categoryBadge === 'Academic Blueprint' || a.requesterRole.includes('Department') || a.requesterRole.includes('Faculty')
+  const attendanceTotal = teacherStudents.length || students.length;
+  const attendedToday = teacherStudents.filter(
+    (s) => s.attendanceStatus === 'PRESENT' || s.attendanceStatus === 'LATE'
+  ).length;
+  const avgAttendance =
+    attendanceTotal > 0 ? ((attendedToday / attendanceTotal) * 100).toFixed(1) : '0.0';
+
+  const scoredStudents = teacherStudents.filter((s) => s.unitTestScore !== null);
+  const passedCount = scoredStudents.filter((s) => (s.unitTestScore ?? 0) >= 60).length;
+  const avgPassRate =
+    scoredStudents.length > 0 ? ((passedCount / scoredStudents.length) * 100).toFixed(1) : '0.0';
+  const overallAvgScore =
+    scoredStudents.length > 0
+      ? (scoredStudents.reduce((sum, s) => sum + (s.unitTestScore ?? 0), 0) / scoredStudents.length).toFixed(1)
+      : '0.0';
+
+  const honorsScholarsCount = scoredStudents.filter((s) => (s.unitTestScore ?? 0) >= 85).length;
+  const remedialScholarsCount = scoredStudents.filter((s) => (s.unitTestScore ?? 0) < 75).length;
+
+  const gradeStatsMap = new Map<string, { count: number; scores: number[] }>();
+  students.forEach((std) => {
+    const entry = gradeStatsMap.get(std.grade) || { count: 0, scores: [] };
+    entry.count += 1;
+    const match = teacherStudents.find(
+      (ts) => ts.fullName.toLowerCase() === std.fullName.toLowerCase()
+    );
+    if (match && match.unitTestScore !== null) {
+      entry.scores.push(match.unitTestScore);
+    }
+    gradeStatsMap.set(std.grade, entry);
+  });
+
+  const cohortSummaries = Array.from(gradeStatsMap.entries())
+    .sort((a, b) => {
+      const numA = parseInt(a[0].replace(/\D/g, ''), 10) || 0;
+      const numB = parseInt(b[0].replace(/\D/g, ''), 10) || 0;
+      return numB - numA;
+    })
+    .map(([grade, info]) => {
+      const avg =
+        info.scores.length > 0
+          ? Math.round(info.scores.reduce((s, v) => s + v, 0) / info.scores.length)
+          : 0;
+      const belowFloorCount = info.scores.filter((sc) => sc < 75).length;
+      return { grade, count: info.count, avg, belowFloorCount };
+    });
+
+  const pendingApprovalsCount = principalExecutiveApprovals.filter((a) => a.status === 'PENDING').length;
+  const teachingStaff = staffMembers.filter(
+    (s) =>
+      s.department === 'Mathematics' ||
+      s.department === 'Science' ||
+      s.department === 'Language' ||
+      s.department === 'Humanities'
   );
+  const avgSyllabusProgress =
+    classSections.length > 0
+      ? Math.round(classSections.reduce((s, c) => s + c.syllabusCompletionRate, 0) / classSections.length)
+      : 0;
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-200">
@@ -72,7 +136,7 @@ export const PrincipalAcademicsScreen: React.FC = () => {
           </div>
           <div>
             <div className="text-[10px] uppercase font-bold text-slate-400">Avg Attendance</div>
-            <div className="text-xl font-extrabold text-[#0E2C48]">91%</div>
+            <div className="text-xl font-extrabold text-[#0E2C48]">{avgAttendance}%</div>
           </div>
         </div>
 
@@ -82,7 +146,7 @@ export const PrincipalAcademicsScreen: React.FC = () => {
           </div>
           <div>
             <div className="text-[10px] uppercase font-bold text-slate-400">Avg Pass Rate</div>
-            <div className="text-xl font-extrabold text-[#0E2C48]">88%</div>
+            <div className="text-xl font-extrabold text-[#0E2C48]">{avgPassRate}%</div>
           </div>
         </div>
 
@@ -91,8 +155,8 @@ export const PrincipalAcademicsScreen: React.FC = () => {
             <Award className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[10px] uppercase font-bold text-slate-400">AP Honors Cohort</div>
-            <div className="text-xl font-extrabold text-[#0E2C48]">88 Scholars</div>
+            <div className="text-[10px] uppercase font-bold text-slate-400">Honors (85%+)</div>
+            <div className="text-xl font-extrabold text-[#0E2C48]">{honorsScholarsCount} Scholars</div>
           </div>
         </div>
 
@@ -101,8 +165,8 @@ export const PrincipalAcademicsScreen: React.FC = () => {
             <AlertCircle className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[10px] uppercase font-bold text-slate-400">Remedial Tracking</div>
-            <div className="text-xl font-extrabold text-[#0E2C48]">1 Sec (9B)</div>
+            <div className="text-[10px] uppercase font-bold text-slate-400">Remedial Focus</div>
+            <div className="text-xl font-extrabold text-[#0E2C48]">{remedialScholarsCount} Scholars</div>
           </div>
         </div>
       </div>
@@ -150,7 +214,7 @@ export const PrincipalAcademicsScreen: React.FC = () => {
             <div className="bg-gradient-to-b from-sky-50/50 to-white rounded-xl border border-slate-100 p-4 relative overflow-hidden">
               <div className="flex justify-between items-center text-[11px] font-bold text-slate-500 mb-2">
                 <span>State Benchmark: 80%</span>
-                <span className="text-teal font-extrabold">Term 2 Proj: 88%</span>
+                <span className="text-teal font-extrabold">Live Avg: {overallAvgScore}%</span>
               </div>
 
               {/* Chart SVG */}
@@ -197,12 +261,12 @@ export const PrincipalAcademicsScreen: React.FC = () => {
                   <div className="text-[10px] text-slate-400">Term 1</div>
                 </div>
                 <div className="text-center">
-                  <div className="font-extrabold text-[#0E2C48]">84%</div>
-                  <div className="text-[10px] text-slate-400">Mid-Term</div>
+                  <div className="font-extrabold text-[#0E2C48]">{avgPassRate}%</div>
+                  <div className="text-[10px] text-slate-400">Pass Rate</div>
                 </div>
                 <div className="text-center">
-                  <div className="font-extrabold text-teal">88% (Proj)</div>
-                  <div className="text-[10px] text-teal font-semibold">Term 2</div>
+                  <div className="font-extrabold text-teal">{overallAvgScore}% (Live)</div>
+                  <div className="text-[10px] text-teal font-semibold">Term 2 ({students.length} Scholars)</div>
                 </div>
               </div>
             </div>
@@ -224,71 +288,55 @@ export const PrincipalAcademicsScreen: React.FC = () => {
             </div>
 
             <div className="space-y-3">
-              {/* Grade 11 AP Track */}
-              <div
-                onClick={() => setSelectedCohort('Grade 11')}
-                className="p-3.5 rounded-xl border border-slate-200 hover:border-teal bg-slate-50/50 hover:bg-white cursor-pointer transition"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div className="font-bold text-sm text-[#0E2C48]">Grade 11 AP Track</div>
-                  <div className="flex items-center space-x-1.5">
-                    <span className="font-black text-sm text-teal">89%</span>
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
+              {cohortSummaries.map((cohort) => {
+                const needsAttention = cohort.belowFloorCount > 0 || cohort.avg < 80;
+                return (
+                  <div
+                    key={cohort.grade}
+                    onClick={() => setSelectedCohort(cohort.grade)}
+                    className={`p-3.5 rounded-xl cursor-pointer transition ${
+                      needsAttention
+                        ? 'border-2 border-amber-300 bg-amber-50/40 hover:bg-amber-50'
+                        : 'border border-slate-200 hover:border-teal bg-slate-50/50 hover:bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center space-x-2">
+                        <span className="font-bold text-sm text-[#0E2C48]">{cohort.grade}</span>
+                        {cohort.belowFloorCount > 0 && (
+                          <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full flex items-center space-x-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
+                            <span>{cohort.belowFloorCount} Remedial</span>
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center space-x-1.5">
+                        <span className={`font-black text-sm ${needsAttention ? 'text-amber-700' : 'text-teal'}`}>
+                          {cohort.avg}%
+                        </span>
+                        <ChevronRight className={`w-4 h-4 ${needsAttention ? 'text-amber-700' : 'text-slate-400'}`} />
+                      </div>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden mb-1.5">
+                      <div
+                        className={`h-full rounded-full ${needsAttention ? 'bg-amber-500' : 'bg-[#176B87]'}`}
+                        style={{ width: `${Math.min(100, cohort.avg)}%` }}
+                      ></div>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-slate-500 font-medium">
+                        {cohort.count} scholar{cohort.count === 1 ? '' : 's'} enrolled
+                      </span>
+                      {cohort.belowFloorCount > 0 && (
+                        <span className="text-amber-800 font-bold flex items-center space-x-1">
+                          <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
+                          <span>Remediation tracking active</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden mb-1.5">
-                  <div className="h-full bg-[#123B5D] rounded-full" style={{ width: '89%' }}></div>
-                </div>
-                <span className="text-[11px] text-slate-500 font-medium">88 scholars enrolled</span>
-              </div>
-
-              {/* Grade 10 High School */}
-              <div
-                onClick={() => setSelectedCohort('Grade 10')}
-                className="p-3.5 rounded-xl border border-slate-200 hover:border-teal bg-slate-50/50 hover:bg-white cursor-pointer transition"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div className="font-bold text-sm text-[#0E2C48]">Grade 10 High School</div>
-                  <div className="flex items-center space-x-1.5">
-                    <span className="font-black text-sm text-teal">86%</span>
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
-                  </div>
-                </div>
-                <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden mb-1.5">
-                  <div className="h-full bg-[#176B87] rounded-full" style={{ width: '86%' }}></div>
-                </div>
-                <span className="text-[11px] text-slate-500 font-medium">110 scholars enrolled</span>
-              </div>
-
-              {/* Grade 9 High School (Special alert card) */}
-              <div
-                onClick={() => setSelectedCohort('Grade 9')}
-                className="p-3.5 rounded-xl border-2 border-amber-300 bg-amber-50/40 hover:bg-amber-50 cursor-pointer transition"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center space-x-2">
-                    <span className="font-bold text-sm text-[#0E2C48]">Grade 9 High School</span>
-                    <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full flex items-center space-x-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
-                      <span>Sec 9B Attention</span>
-                    </span>
-                  </div>
-                  <div className="flex items-center space-x-1.5">
-                    <span className="font-black text-sm text-amber-700">84%</span>
-                    <ChevronRight className="w-4 h-4 text-amber-700" />
-                  </div>
-                </div>
-                <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden mb-1.5">
-                  <div className="h-full bg-amber-500 rounded-full" style={{ width: '84%' }}></div>
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-slate-500 font-medium">90 scholars</span>
-                  <span className="text-amber-800 font-bold flex items-center space-x-1">
-                    <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
-                    <span>Remediation protocol active for Algebra II</span>
-                  </span>
-                </div>
-              </div>
+                );
+              })}
             </div>
           </div>
 
@@ -298,7 +346,7 @@ export const PrincipalAcademicsScreen: React.FC = () => {
               <div className="flex items-center space-x-2">
                 <h3 className="font-extrabold text-navy text-base">Academic Approvals</h3>
                 <span className="text-[10px] font-extrabold text-teal bg-teal/10 px-2 py-0.5 rounded-full">
-                  6 pending
+                  {pendingApprovalsCount} pending
                 </span>
               </div>
               <button
@@ -467,27 +515,25 @@ export const PrincipalAcademicsScreen: React.FC = () => {
       {/* CURRICULUM TAB */}
       {activeSubTab === 'curriculum' && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-          <h3 className="font-extrabold text-navy text-sm">Curriculum Compliance &amp; Pacing</h3>
-          <p className="text-xs text-slate-500">All syllabus units monitored against state educational board milestones.</p>
+          <div className="flex items-center justify-between">
+            <h3 className="font-extrabold text-navy text-sm">Curriculum Compliance &amp; Pacing</h3>
+            <span className="text-xs font-bold text-teal bg-teal/10 px-2.5 py-0.5 rounded-full">
+              {avgSyllabusProgress}% Overall Average
+            </span>
+          </div>
+          <p className="text-xs text-slate-500">All syllabus units monitored against state educational board milestones ({classSections.length} active sections).</p>
           <div className="space-y-3 text-xs">
-            <div>
-              <div className="flex justify-between font-bold mb-1">
-                <span>Senior STEM Curriculum</span>
-                <span className="text-teal">94% on track</span>
+            {classSections.slice(0, 6).map((sec) => (
+              <div key={sec.id}>
+                <div className="flex justify-between font-bold mb-1">
+                  <span>{sec.grade} ({sec.section}) • {sec.classTeacher}</span>
+                  <span className="text-teal">{sec.syllabusCompletionRate}% on track</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-slate-100">
+                  <div className="h-full bg-teal rounded-full" style={{ width: `${sec.syllabusCompletionRate}%` }}></div>
+                </div>
               </div>
-              <div className="w-full h-2 rounded-full bg-slate-100">
-                <div className="h-full bg-teal rounded-full" style={{ width: '94%' }}></div>
-              </div>
-            </div>
-            <div>
-              <div className="flex justify-between font-bold mb-1">
-                <span>Humanities &amp; Social Sciences</span>
-                <span className="text-teal">89% on track</span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-slate-100">
-                <div className="h-full bg-teal rounded-full" style={{ width: '89%' }}></div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       )}
@@ -495,22 +541,24 @@ export const PrincipalAcademicsScreen: React.FC = () => {
       {/* TEACHERS TAB */}
       {activeSubTab === 'teachers' && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-          <h3 className="font-extrabold text-navy text-sm">Faculty Academic Lead Directory</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="font-extrabold text-navy text-sm">Faculty Academic Lead Directory</h3>
+            <span className="text-xs font-bold text-sky-800 bg-sky-50 px-2.5 py-0.5 rounded-full">
+              {teachingStaff.length} Teaching Faculty
+            </span>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center space-x-3">
-              <img src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=100" className="w-9 h-9 rounded-full object-cover" />
-              <div>
-                <div className="font-bold text-[#0E2C48]">Mrs. Eleanor Oswald</div>
-                <div className="text-[11px] text-slate-500">Mathematics Lead • 24 Workload Periods</div>
+            {teachingStaff.map((staff) => (
+              <div key={staff.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center space-x-3">
+                <img src={staff.avatarUrl} alt={staff.fullName} className="w-9 h-9 rounded-full object-cover" />
+                <div>
+                  <div className="font-bold text-[#0E2C48]">{staff.fullName}</div>
+                  <div className="text-[11px] text-slate-500">
+                    {staff.department} • {staff.workloadPeriods} Workload Periods
+                  </div>
+                </div>
               </div>
-            </div>
-            <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center space-x-3">
-              <img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100" className="w-9 h-9 rounded-full object-cover" />
-              <div>
-                <div className="font-bold text-[#0E2C48]">Mr. Charles Davis</div>
-                <div className="text-[11px] text-slate-500">English Literature Lead • 22 Workload Periods</div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       )}

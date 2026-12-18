@@ -30,6 +30,7 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({ onNa
   const {
     currentUser,
     students,
+    teacherStudents,
     staffMembers,
     feeInvoices,
     safetyIncidents,
@@ -45,20 +46,42 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({ onNa
   const [isBroadcastModalOpen, setIsBroadcastModalOpen] = useState(false);
   const [broadcastText, setBroadcastText] = useState('');
 
-  // Calculations
-  const totalStudents = 1420; // Enterprise enrolled total
-  const activeStudentsCount = students.length;
+  // Real-time Operational KPI Calculations from App State
+  const totalStudents = students.length;
+  const activeStudentsCount = students.filter((s) => s.status === 'ACTIVE').length;
+  const uniqueGradesCount = new Set(students.map((s) => s.grade)).size;
+
+  const attendanceTotal = teacherStudents.length || totalStudents;
+  const presentCount = teacherStudents.filter((s) => s.attendanceStatus === 'PRESENT').length;
+  const lateCount = teacherStudents.filter((s) => s.attendanceStatus === 'LATE').length;
+  const absentCount = teacherStudents.filter((s) => s.attendanceStatus === 'ABSENT').length;
+  const attendedToday = teacherStudents.length > 0 ? presentCount + lateCount : activeStudentsCount;
+  const attendanceRate =
+    attendanceTotal > 0 ? ((attendedToday / attendanceTotal) * 100).toFixed(1) : '0.0';
+
+  const totalStaff = staffMembers.length;
+  const activeStaffCount = staffMembers.filter((s) => s.status === 'ACTIVE').length;
+  const staffDutyRate = totalStaff > 0 ? ((activeStaffCount / totalStaff) * 100).toFixed(1) : '0.0';
+
   const totalFeeCollected = feeInvoices.reduce((sum, inv) => sum + inv.paidAmount, 0);
   const totalFeeDue = feeInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
-  const feeRate = totalFeeDue > 0 ? ((totalFeeCollected / totalFeeDue) * 100).toFixed(1) : '94.2';
+  const feeRate = totalFeeDue > 0 ? ((totalFeeCollected / totalFeeDue) * 100).toFixed(1) : '0.0';
+
+  const totalBuses = buses.length;
+  const activeBuses = buses.filter((b) => b.status === 'ON_ROUTE' || b.status === 'ARRIVED');
+  const activeBusesCount = activeBuses.length;
+  const fleetActiveRate = totalBuses > 0 ? ((activeBusesCount / totalBuses) * 100).toFixed(0) : '0';
+  const primaryBus = buses[0];
 
   const activeAlerts = safetyIncidents.filter((s) => s.status !== 'RESOLVED' && s.status !== 'CLOSED');
+  const resolvedAlertsCount = safetyIncidents.length - activeAlerts.length;
   const pendingApprovals = approvals.filter((a) => a.status === 'PENDING');
+  const totalBroadcastRecipients = totalStudents + totalStaff;
 
   const handleBroadcast = (e: React.FormEvent) => {
     e.preventDefault();
     if (!broadcastText.trim()) return;
-    showToast(`Campus-wide broadcast dispatched to 1,420 parents & staff.`);
+    showToast(`Campus-wide broadcast dispatched to ${totalBroadcastRecipients} students, parents & staff.`);
     setBroadcastText('');
     setIsBroadcastModalOpen(false);
   };
@@ -149,7 +172,9 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({ onNa
           </div>
           <div>
             <div className="text-xs font-bold text-navy">Safety SLA Desk</div>
-            <div className="text-[10px] text-slate-400">1 case active</div>
+            <div className="text-[10px] text-slate-400">
+              {activeAlerts.length} {activeAlerts.length === 1 ? 'case' : 'cases'} active
+            </div>
           </div>
         </button>
 
@@ -162,7 +187,9 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({ onNa
           </div>
           <div>
             <div className="text-xs font-bold text-navy">Fleet GPS Radar</div>
-            <div className="text-[10px] text-slate-400">24 buses active</div>
+            <div className="text-[10px] text-slate-400">
+              {activeBusesCount} {activeBusesCount === 1 ? 'bus' : 'buses'} active
+            </div>
           </div>
         </button>
       </div>
@@ -179,9 +206,9 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({ onNa
           </div>
           <div className="mt-2">
             <span className="text-2xl font-black text-navy">{totalStudents}</span>
-            <div className="flex items-center space-x-1 text-[10px] text-emerald-600 font-semibold mt-0.5">
-              <TrendingUp className="w-3 h-3" />
-              <span>+4.2% YoY growth</span>
+            <div className="flex items-center space-x-1 text-[10px] text-emerald-600 font-semibold mt-0.5 truncate">
+              <TrendingUp className="w-3 h-3 shrink-0" />
+              <span>{activeStudentsCount} active • {uniqueGradesCount} grades</span>
             </div>
           </div>
         </div>
@@ -195,9 +222,9 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({ onNa
             </div>
           </div>
           <div className="mt-2">
-            <span className="text-2xl font-black text-navy">96.4%</span>
-            <div className="text-[10px] text-slate-500 font-medium mt-0.5">
-              1,369 present • 51 absent
+            <span className="text-2xl font-black text-navy">{attendanceRate}%</span>
+            <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate">
+              {attendedToday} present • {absentCount} absent
             </div>
           </div>
         </div>
@@ -211,9 +238,9 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({ onNa
             </div>
           </div>
           <div className="mt-2">
-            <span className="text-2xl font-black text-navy">84 Staff</span>
-            <div className="text-[10px] text-emerald-600 font-semibold mt-0.5">
-              98.1% staff on duty
+            <span className="text-2xl font-black text-navy">{totalStaff} Staff</span>
+            <div className="text-[10px] text-emerald-600 font-semibold mt-0.5 truncate">
+              {activeStaffCount}/{totalStaff} on duty ({staffDutyRate}%)
             </div>
           </div>
         </div>
@@ -229,7 +256,7 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({ onNa
           <div className="mt-2">
             <span className="text-2xl font-black text-navy">{feeRate}%</span>
             <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate">
-              ${(totalFeeCollected / 1000).toFixed(0)}k collected
+              ${totalFeeCollected.toLocaleString()} / ${totalFeeDue.toLocaleString()}
             </div>
           </div>
         </div>
@@ -243,9 +270,9 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({ onNa
             </div>
           </div>
           <div className="mt-2">
-            <span className="text-2xl font-black text-navy">24/24</span>
-            <div className="text-[10px] text-emerald-600 font-semibold mt-0.5">
-              100% routes active
+            <span className="text-2xl font-black text-navy">{activeBusesCount}/{totalBuses}</span>
+            <div className="text-[10px] text-emerald-600 font-semibold mt-0.5 truncate">
+              {fleetActiveRate}% routes active
             </div>
           </div>
         </div>
@@ -259,9 +286,13 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({ onNa
             </div>
           </div>
           <div className="mt-2">
-            <span className="text-2xl font-black text-rose-600">{activeAlerts.length} Active</span>
-            <div className="text-[10px] text-rose-500 font-semibold mt-0.5 truncate">
-              Under 24h SLA review
+            <span className={`text-2xl font-black ${activeAlerts.length > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+              {activeAlerts.length} Active
+            </span>
+            <div className={`text-[10px] font-semibold mt-0.5 truncate ${activeAlerts.length > 0 ? 'text-rose-500' : 'text-emerald-600'}`}>
+              {activeAlerts.length > 0
+                ? activeAlerts[0].slaDeadline
+                : `${resolvedAlertsCount} resolved • All clear`}
             </div>
           </div>
         </div>
@@ -396,26 +427,33 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({ onNa
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {classSections.map((sec) => (
-                <div key={sec.id} className="p-3 rounded-xl border border-slate-100 bg-slate-50/50 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-extrabold text-navy">{sec.grade} - Section {sec.section}</span>
-                    <span className="text-[11px] font-medium text-slate-500">
-                      {sec.studentCount}/{sec.capacity} Students
-                    </span>
+              {classSections.map((sec) => {
+                const enrolledInSection = students.filter(
+                  (s) =>
+                    s.grade.toLowerCase() === sec.grade.toLowerCase() &&
+                    s.section.toLowerCase() === sec.section.toLowerCase()
+                ).length;
+                return (
+                  <div key={sec.id} className="p-3 rounded-xl border border-slate-100 bg-slate-50/50 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-extrabold text-navy">{sec.grade} - Section {sec.section}</span>
+                      <span className="text-[11px] font-medium text-slate-500">
+                        {enrolledInSection}/{sec.capacity} Students
+                      </span>
+                    </div>
+                    <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                      <div
+                        className="bg-teal h-full rounded-full transition-all"
+                        style={{ width: `${Math.min(100, (enrolledInSection / Math.max(1, sec.capacity)) * 100)}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>Teacher: {sec.classTeacher}</span>
+                      <span className="font-bold text-navy">{sec.syllabusCompletionRate}% Syllabus</span>
+                    </div>
                   </div>
-                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                    <div
-                      className="bg-teal h-full rounded-full transition-all"
-                      style={{ width: `${(sec.studentCount / sec.capacity) * 100}%` }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-500">
-                    <span>Teacher: {sec.classTeacher}</span>
-                    <span className="font-bold text-navy">{sec.syllabusCompletionRate}% Syllabus</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -468,27 +506,33 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({ onNa
                 <h3 className="font-bold text-sm">Fleet GPS Tracker</h3>
               </div>
               <span className="text-[10px] bg-emerald-400/20 text-emerald-300 px-2 py-0.5 rounded font-bold">
-                24 Active
+                {activeBusesCount} Active
               </span>
             </div>
 
             <p className="text-xs text-slate-300">
-              All 24 school transit vehicles reporting continuous telemetry. Zero mechanical alerts.
+              {activeBusesCount} of {totalBuses} school transit {totalBuses === 1 ? 'vehicle' : 'vehicles'} reporting live telemetry. Zero mechanical alerts.
             </p>
 
-            <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-cyan-200">Route 12 (Campus Special)</span>
-                <span className="text-emerald-400 font-bold">On Route • 34 km/h</span>
+            {primaryBus && (
+              <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-cyan-200">
+                    {primaryBus.routeNumber} ({primaryBus.busNumber})
+                  </span>
+                  <span className="text-emerald-400 font-bold">
+                    {primaryBus.status === 'ON_ROUTE' ? 'On Route' : primaryBus.status} • {primaryBus.speedKmH} km/h
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-300">
+                  Driver: {primaryBus.driverName} • {primaryBus.currentLocationName}
+                </p>
+                <div className="flex items-center justify-between text-[10px] text-slate-400">
+                  <span>Capacity: {primaryBus.studentsOnBoard}/{primaryBus.capacity} Students</span>
+                  <span className="font-bold text-yellow-300">ETA {primaryBus.etaMinutes} Mins</span>
+                </div>
               </div>
-              <p className="text-[11px] text-slate-300">
-                Driver: Manjunath Gowda • Near Metro Gate 4
-              </p>
-              <div className="flex items-center justify-between text-[10px] text-slate-400">
-                <span>Capacity: 28/35 Students</span>
-                <span className="font-bold text-yellow-300">ETA 14 Mins</span>
-              </div>
-            </div>
+            )}
 
             <button
               onClick={() => onNavigate('transport')}
@@ -560,7 +604,7 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({ onNa
                   type="submit"
                   className="px-4 py-2 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white shadow-xs"
                 >
-                  Broadcast to 1,420 Users
+                  Broadcast to {totalBroadcastRecipients} Users
                 </button>
               </div>
             </form>

@@ -22,11 +22,38 @@ import { downloadInstituteFinancePdf } from '../../utils/downloadHelper';
 export const PrincipalFinanceScreen: React.FC = () => {
   const {
     currentUser,
+    students,
+    feeInvoices,
     principalDefaulters,
     staffPayrollRecords,
     sendFeeReminder,
     showToast,
   } = useApp();
+
+  const totalBilled = feeInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
+  const totalPaid = feeInvoices.reduce((sum, inv) => sum + inv.paidAmount, 0);
+  const totalOutstanding = feeInvoices.reduce((sum, inv) => sum + inv.balanceDue, 0);
+  const unpaidCount = feeInvoices.filter((inv) => inv.balanceDue > 0).length;
+  const overdueInvoices = feeInvoices.filter((inv) => inv.status === 'OVERDUE');
+  const overdueAmount = overdueInvoices.reduce((sum, inv) => sum + inv.balanceDue, 0);
+  const collectionRateNum = totalBilled > 0 ? Math.round((totalPaid / totalBilled) * 100) : 0;
+  const collectionRateExact = totalBilled > 0 ? ((totalPaid / totalBilled) * 100).toFixed(1) : '0.0';
+  const totalPayrollMtd = staffPayrollRecords.reduce((sum, r) => sum + r.monthlySalaryNumeric, 0);
+
+  const uniqueGrades = Array.from(new Set(students.map((s) => s.grade))).sort(
+    (a, b) => Number(b) - Number(a)
+  );
+  const cohortFeeBreakdown = uniqueGrades.map((grade) => {
+    const gradeStudents = students.filter((s) => s.grade === grade);
+    const paidStudentsCount = gradeStudents.filter((s) => s.feeOutstanding === 0).length;
+    const pct = gradeStudents.length > 0 ? Math.round((paidStudentsCount / gradeStudents.length) * 100) : 100;
+    return {
+      grade,
+      paidCount: paidStudentsCount,
+      totalCount: gradeStudents.length,
+      pct,
+    };
+  });
 
   const [activeTab, setActiveTab] = useState<'fees' | 'expenses' | 'budgets' | 'payroll'>('fees');
   const [timeframe, setTimeframe] = useState<'monthly' | 'quarterly' | 'yearly'>('monthly');
@@ -64,11 +91,11 @@ export const PrincipalFinanceScreen: React.FC = () => {
     downloadInstituteFinancePdf({
       fiscalYear: 'FY 2024-25 / 2026-27',
       principalName: currentUser?.fullName || 'Dr. S. K. Mehta',
-      collectedMtd: 'Rs. 18.2L (84%)',
-      outstanding: 'Rs. 4.6L (142 balances)',
-      overdue: 'Rs. 1.2L (38 accounts)',
-      collectionRate: '87% (+2.4% vs Term 1)',
-      totalPayrollMtd: 'Rs. 42.0L',
+      collectedMtd: `$${totalPaid.toLocaleString()} (${collectionRateExact}%)`,
+      outstanding: `$${totalOutstanding.toLocaleString()} (${unpaidCount} balances)`,
+      overdue: `$${overdueAmount.toLocaleString()} (${overdueInvoices.length} accounts)`,
+      collectionRate: `${collectionRateExact}%`,
+      totalPayrollMtd: `Rs. ${totalPayrollMtd.toLocaleString('en-IN')}`,
       defaulters: principalDefaulters.map((d) => ({
         studentName: d.studentName,
         gradeSection: d.gradeSection,
@@ -125,7 +152,7 @@ export const PrincipalFinanceScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* Key Metric Grid (Matching image_26ebe089.png) */}
+      {/* Key Metric Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Collected MTD */}
         <div className="bg-sky-50/70 p-4 rounded-2xl border border-sky-100 shadow-2xs">
@@ -133,11 +160,11 @@ export const PrincipalFinanceScreen: React.FC = () => {
             <span>Collected MTD</span>
             <CreditCard className="w-4 h-4 text-sky-600" />
           </div>
-          <div className="text-2xl font-black text-[#0E2C48] mt-1.5">₹18.2L</div>
+          <div className="text-2xl font-black text-[#0E2C48] mt-1.5">${totalPaid.toLocaleString()}</div>
           <div className="w-full h-1.5 bg-sky-200 rounded-full mt-2.5 overflow-hidden">
-            <div className="h-full bg-teal rounded-full" style={{ width: '84%' }}></div>
+            <div className="h-full bg-teal rounded-full" style={{ width: `${collectionRateNum}%` }}></div>
           </div>
-          <div className="text-[10px] text-right font-bold text-teal mt-1">84%</div>
+          <div className="text-[10px] text-right font-bold text-teal mt-1">{collectionRateExact}%</div>
         </div>
 
         {/* Outstanding */}
@@ -146,10 +173,10 @@ export const PrincipalFinanceScreen: React.FC = () => {
             <span>Outstanding</span>
             <Clock className="w-4 h-4 text-amber-600" />
           </div>
-          <div className="text-2xl font-black text-amber-900 mt-1.5">₹4.6L</div>
+          <div className="text-2xl font-black text-amber-900 mt-1.5">${totalOutstanding.toLocaleString()}</div>
           <div className="text-[11px] text-amber-700/80 font-medium mt-3 flex items-center space-x-1">
             <span>👥</span>
-            <span>142 balances</span>
+            <span>{unpaidCount} balances</span>
           </div>
         </div>
 
@@ -159,10 +186,10 @@ export const PrincipalFinanceScreen: React.FC = () => {
             <span>Overdue</span>
             <AlertTriangle className="w-4 h-4 text-rose-500" />
           </div>
-          <div className="text-2xl font-black text-rose-600 mt-1.5">₹1.2L</div>
+          <div className="text-2xl font-black text-rose-600 mt-1.5">${overdueAmount.toLocaleString()}</div>
           <div className="text-[11px] text-rose-700/90 font-medium mt-3 flex items-center space-x-1">
             <span>⚠️</span>
-            <span>38 accounts alert</span>
+            <span>{overdueInvoices.length} accounts alert</span>
           </div>
         </div>
 
@@ -172,21 +199,21 @@ export const PrincipalFinanceScreen: React.FC = () => {
             <span>Collection Rate</span>
             <TrendingUp className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-2xl font-black text-emerald-700 mt-1.5">87%</div>
+          <div className="text-2xl font-black text-emerald-700 mt-1.5">{collectionRateExact}%</div>
           <div className="text-[11px] text-emerald-700 font-bold mt-3 flex items-center space-x-1">
             <TrendingUp className="w-3 h-3" />
-            <span>+2.4% vs Term 1</span>
+            <span>{feeInvoices.length} active invoices</span>
           </div>
         </div>
       </div>
 
-      {/* Collection Velocity Chart Card (Matching image_26ebe089.png) */}
+      {/* Collection Velocity Chart Card */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
             <h3 className="font-extrabold text-navy text-base">Collection Velocity</h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Monthly growth trajectory towards ₹21.0L quota
+              Monthly growth trajectory towards ${totalBilled.toLocaleString()} billed target
             </p>
           </div>
 
@@ -208,11 +235,11 @@ export const PrincipalFinanceScreen: React.FC = () => {
         <div className="flex items-center space-x-4 text-xs font-semibold mb-3">
           <div className="flex items-center space-x-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-[#123B5D]"></span>
-            <span className="text-slate-600">Actual (₹18.2L)</span>
+            <span className="text-slate-600">Actual (${totalPaid.toLocaleString()})</span>
           </div>
           <div className="flex items-center space-x-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-sky-200"></span>
-            <span className="text-slate-400">Target Ceiling (₹21.0L)</span>
+            <span className="text-slate-400">Target Ceiling (${totalBilled.toLocaleString()})</span>
           </div>
         </div>
 
@@ -291,55 +318,38 @@ export const PrincipalFinanceScreen: React.FC = () => {
                 <p className="text-xs text-slate-500 mt-0.5">Real-time payment rate across grades</p>
               </div>
               <span className="text-[10px] font-bold text-sky-800 bg-sky-100 px-2 py-0.5 rounded-full">
-                5 Grades
+                {cohortFeeBreakdown.length} Grades
               </span>
             </div>
 
             <div className="space-y-3.5">
-              {/* Grade 11 */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="font-bold text-[#0E2C48]">Grade 11</div>
-                  <div className="flex items-center space-x-2">
-                    <span className="text-slate-500 font-medium text-[11px]">88 / 99 paid</span>
-                    <span className="font-black text-teal">89% &gt;</span>
+              {cohortFeeBreakdown.map((cohort) => {
+                const isWarning = cohort.pct < 80;
+                return (
+                  <div key={cohort.grade} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center space-x-1.5">
+                        <span className="font-bold text-[#0E2C48]">Grade {cohort.grade}</span>
+                        {isWarning && <span className="w-2 h-2 rounded-full bg-amber-500"></span>}
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <span className="text-slate-500 font-medium text-[11px]">
+                          {cohort.paidCount} / {cohort.totalCount} cleared
+                        </span>
+                        <span className={`font-black ${isWarning ? 'text-amber-600' : 'text-teal'}`}>
+                          {cohort.pct}% &gt;
+                        </span>
+                      </div>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${isWarning ? 'bg-amber-500' : 'bg-[#176B87]'}`}
+                        style={{ width: `${cohort.pct}%` }}
+                      ></div>
+                    </div>
                   </div>
-                </div>
-                <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div className="h-full bg-[#123B5D] rounded-full" style={{ width: '89%' }}></div>
-                </div>
-              </div>
-
-              {/* Grade 10 */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="font-bold text-[#0E2C48]">Grade 10</div>
-                  <div className="flex items-center space-x-2">
-                    <span className="text-slate-500 font-medium text-[11px]">92 / 107 paid</span>
-                    <span className="font-black text-teal">86% &gt;</span>
-                  </div>
-                </div>
-                <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div className="h-full bg-[#176B87] rounded-full" style={{ width: '86%' }}></div>
-                </div>
-              </div>
-
-              {/* Grade 9 */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center space-x-1.5">
-                    <span className="font-bold text-[#0E2C48]">Grade 9</span>
-                    <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <span className="text-slate-500 font-medium text-[11px]">88 / 109 paid</span>
-                    <span className="font-black text-amber-600">81% &gt;</span>
-                  </div>
-                </div>
-                <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div className="h-full bg-amber-500 rounded-full" style={{ width: '81%' }}></div>
-                </div>
-              </div>
+                );
+              })}
             </div>
           </div>
 
@@ -411,7 +421,9 @@ export const PrincipalFinanceScreen: React.FC = () => {
             <div className="flex items-center justify-between pt-2">
               <div>
                 <div className="text-[10px] font-bold text-slate-400 uppercase">Total Payroll MTD</div>
-                <div className="text-xl font-black text-[#0E2C48]">₹42.0L</div>
+                <div className="text-xl font-black text-[#0E2C48]">
+                  ₹{totalPayrollMtd.toLocaleString('en-IN')}
+                </div>
               </div>
 
               <button

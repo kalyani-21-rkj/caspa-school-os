@@ -28,7 +28,10 @@ export const PrincipalFixedSidebar: React.FC<PrincipalFixedSidebarProps> = ({
   const {
     currentUser,
     logout,
-    setRole,
+    students,
+    staffMembers,
+    feeInvoices,
+    buses,
     principalCriticalAlerts,
     principalExecutiveApprovals,
     principalStaffLeaves,
@@ -39,11 +42,15 @@ export const PrincipalFixedSidebar: React.FC<PrincipalFixedSidebarProps> = ({
     principalExecutiveApprovals.filter((a) => a.status === 'PENDING').length +
     principalStaffLeaves.filter((l) => l.status === 'PENDING').length;
 
+  const totalFeeCollected = feeInvoices.reduce((sum, inv) => sum + inv.paidAmount, 0);
+  const totalFeeDue = feeInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
+  const feeRate = totalFeeDue > 0 ? ((totalFeeCollected / totalFeeDue) * 100).toFixed(0) : '0';
+
   const navItems = [
     { id: 'home', label: 'Executive Dashboard', icon: LayoutDashboard, badge: 'Live' },
-    { id: 'academics', label: 'Academic Standing', icon: GraduationCap, badge: 'AY 26-27' },
-    { id: 'staff', label: 'Staff Directory', icon: Users, badge: '96 Staff' },
-    { id: 'finance', label: 'Institutional Finance', icon: CreditCard, badge: '₹18.2L' },
+    { id: 'academics', label: 'Academic Standing', icon: GraduationCap, badge: `${students.length} Scholars` },
+    { id: 'staff', label: 'Staff Directory', icon: Users, badge: `${staffMembers.length} Staff` },
+    { id: 'finance', label: 'Institutional Finance', icon: CreditCard, badge: `${feeRate}%` },
     {
       id: 'safety',
       label: 'Safety & Safeguarding',
@@ -51,7 +58,12 @@ export const PrincipalFixedSidebar: React.FC<PrincipalFixedSidebarProps> = ({
       badge: `${activeAlertsCount} Alerts`,
       badgeAlert: activeAlertsCount > 0,
     },
-    { id: 'operations', label: 'Campus Operations', icon: Building, badge: '18 Buses' },
+    {
+      id: 'operations',
+      label: 'Campus Operations',
+      icon: Building,
+      badge: `${buses.length} ${buses.length === 1 ? 'Bus' : 'Buses'}`,
+    },
     {
       id: 'approvals',
       label: 'Executive Approvals',

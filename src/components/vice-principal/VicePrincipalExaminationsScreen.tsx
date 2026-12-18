@@ -42,10 +42,10 @@ export const VicePrincipalExaminationsScreen: React.FC<VicePrincipalExaminations
   const [newExamTime, setNewExamTime] = useState('09:00 - 11:30 AM');
   const [newExamVenue, setNewExamVenue] = useState('Hall A');
 
-  const upcomingCount = 12;
-  const ongoingCount = 2;
-  const completedCount = 18;
-  const pendingCount = 3;
+  const upcomingCount = vpExams.filter((e) => e.status === 'SCHEDULED').length;
+  const ongoingCount = vpExams.filter((e) => e.status === 'ONGOING').length;
+  const completedCount = vpExams.filter((e) => e.status === 'COMPLETED').length;
+  const pendingCount = vpPublicationQueue.filter((q) => !q.isPublished).length;
 
   const handlePublish = (queueId: string) => {
     publishVpExamResult(queueId);
@@ -305,7 +305,7 @@ export const VicePrincipalExaminationsScreen: React.FC<VicePrincipalExaminations
           </div>
 
           <span className="text-xs font-bold text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full">
-            3 Queued
+            {pendingCount} Queued
           </span>
         </div>
 

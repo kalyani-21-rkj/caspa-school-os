@@ -29,7 +29,7 @@ export const AdminFinanceScreen: React.FC = () => {
   const totalBilled = feeInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
   const totalPaid = feeInvoices.reduce((sum, inv) => sum + inv.paidAmount, 0);
   const totalOutstanding = feeInvoices.reduce((sum, inv) => sum + inv.balanceDue, 0);
-  const collectionRate = totalBilled > 0 ? ((totalPaid / totalBilled) * 100).toFixed(1) : '94.2';
+  const collectionRate = totalBilled > 0 ? ((totalPaid / totalBilled) * 100).toFixed(1) : '0.0';
 
   const filteredInvoices = feeInvoices.filter((inv) => {
     const matchesSearch =

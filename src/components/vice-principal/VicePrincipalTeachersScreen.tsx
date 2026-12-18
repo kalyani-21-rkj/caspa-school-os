@@ -21,7 +21,7 @@ import { useApp } from '../../context/AppContext';
 import { VicePrincipalTeacherItem } from '../../types';
 
 export const VicePrincipalTeachersScreen: React.FC = () => {
-  const { vpTeachers, pingTeacherReminder, showToast } = useApp();
+  const { vpTeachers, vpLessonPlans, pingTeacherReminder, showToast } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState('All');
@@ -29,6 +29,14 @@ export const VicePrincipalTeachersScreen: React.FC = () => {
   const [onlyOverdue, setOnlyOverdue] = useState(false);
   const [selectedTeacher, setSelectedTeacher] = useState<VicePrincipalTeacherItem | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+
+  const totalTeachersCount = vpTeachers.length;
+  const presentTeachersCount = vpTeachers.filter((t) => t.statusText === 'Present').length;
+  const applicablePlansCount = vpTeachers.filter((t) => t.planStatus !== 'N/A').length;
+  const upToDatePlansCount = vpTeachers.filter((t) => t.planStatus === 'Up to Date').length;
+  const overduePlansCount = vpTeachers.filter((t) => t.planStatus === 'Overdue').length;
+  const readinessRate =
+    applicablePlansCount > 0 ? ((upToDatePlansCount / applicablePlansCount) * 100).toFixed(1) : '100.0';
 
   const filteredTeachers = vpTeachers.filter((t) => {
     const matchesSearch =
@@ -47,7 +55,7 @@ export const VicePrincipalTeachersScreen: React.FC = () => {
   };
 
   const handleSyncPlans = () => {
-    showToast('Synced 42 active syllabi records across departmental branches.');
+    showToast(`Synced ${vpLessonPlans.length} active syllabi records across departmental branches.`);
   };
 
   const handleExport = () => {
@@ -89,24 +97,28 @@ export const VicePrincipalTeachersScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* Top 3 KPI Summary Pills (Matching Image 2) */}
+      {/* Top 3 KPI Summary Pills */}
       <div className="grid grid-cols-3 gap-3">
         {/* TOTAL Active */}
         <div className="bg-[#0E2C48] text-white p-3.5 rounded-2xl shadow-xs">
           <div className="text-[10px] uppercase font-bold text-sky-300">Total</div>
-          <div className="text-xl sm:text-2xl font-black mt-0.5">48 Active</div>
+          <div className="text-xl sm:text-2xl font-black mt-0.5">{totalTeachersCount} Active</div>
         </div>
 
         {/* Lesson Plans */}
         <div className="bg-sky-50 text-sky-900 border border-sky-100 p-3.5 rounded-2xl shadow-2xs">
           <div className="text-[10px] uppercase font-bold text-sky-600">Lesson Plans</div>
-          <div className="text-xl sm:text-2xl font-black mt-0.5">42 / 48</div>
+          <div className="text-xl sm:text-2xl font-black mt-0.5">
+            {upToDatePlansCount} / {applicablePlansCount}
+          </div>
         </div>
 
         {/* Attendance */}
         <div className="bg-emerald-50 text-emerald-900 border border-emerald-100 p-3.5 rounded-2xl shadow-2xs">
           <div className="text-[10px] uppercase font-bold text-emerald-600">Attendance</div>
-          <div className="text-xl sm:text-2xl font-black mt-0.5">46 / 48</div>
+          <div className="text-xl sm:text-2xl font-black mt-0.5">
+            {presentTeachersCount} / {totalTeachersCount}
+          </div>
         </div>
       </div>
 
@@ -155,24 +167,24 @@ export const VicePrincipalTeachersScreen: React.FC = () => {
           }`}
         >
           <span className="w-2 h-2 rounded-full bg-rose-500" />
-          <span>2 Overdue Plans</span>
+          <span>{overduePlansCount} Overdue Plans</span>
         </button>
       </div>
 
-      {/* Academic Readiness Banner (Matching Image 2) */}
+      {/* Academic Readiness Banner */}
       <div className="bg-gradient-to-r from-sky-50 to-indigo-50/60 p-4 rounded-2xl border border-sky-100 flex items-start space-x-3 text-xs shadow-2xs">
         <div className="w-8 h-8 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 font-bold mt-0.5">
           <Sparkles className="w-4 h-4 text-cyan-200" />
         </div>
         <div>
           <div className="flex items-center space-x-2">
-            <span className="font-extrabold text-[#0E2C48]">Academic Readiness: 92.4%</span>
+            <span className="font-extrabold text-[#0E2C48]">Academic Readiness: {readinessRate}%</span>
             <span className="text-[10px] font-black text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-full">
               Week 7
             </span>
           </div>
           <p className="text-slate-600 mt-1 leading-relaxed">
-            2 faculty lesson plans require sign-off before Period 4 laboratory sessions today.
+            {overduePlansCount} faculty lesson plan{overduePlansCount === 1 ? '' : 's'} require sign-off before Period 4 laboratory sessions today.
           </p>
         </div>
       </div>
@@ -318,7 +330,7 @@ export const VicePrincipalTeachersScreen: React.FC = () => {
           <span>Live CASPA Academic OS Sync</span>
         </div>
         <p className="text-[11px] text-slate-400">
-          Showing 6 of 48 active faculty members • All records verified for AY 2025/2026.
+          Showing {filteredTeachers.length} of {totalTeachersCount} active faculty members • All records verified for AY 2025/2026.
         </p>
       </div>
 

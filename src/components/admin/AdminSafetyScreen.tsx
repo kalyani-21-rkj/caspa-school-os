@@ -27,6 +27,11 @@ export const AdminSafetyScreen: React.FC = () => {
 
   const activeIncidents = safetyIncidents.filter((s) => s.status !== 'RESOLVED' && s.status !== 'CLOSED');
   const resolvedIncidents = safetyIncidents.filter((s) => s.status === 'RESOLVED' || s.status === 'CLOSED');
+  const breachedCount = safetyIncidents.filter((s) => s.isSlaBreached).length;
+  const slaCompliance =
+    safetyIncidents.length > 0
+      ? (((safetyIncidents.length - breachedCount) / safetyIncidents.length) * 100).toFixed(0)
+      : '100';
 
   const handleAddNote = (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,8 +100,12 @@ export const AdminSafetyScreen: React.FC = () => {
             <span>SLA Compliance</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-2xl font-black text-emerald-700 mt-1">100%</div>
-          <span className="text-[11px] text-emerald-600 mt-0.5 block">Zero SLA breaches this term</span>
+          <div className="text-2xl font-black text-emerald-700 mt-1">{slaCompliance}%</div>
+          <span className="text-[11px] text-emerald-600 mt-0.5 block">
+            {breachedCount === 0
+              ? 'Zero SLA breaches this term'
+              : `${breachedCount} SLA breach${breachedCount === 1 ? '' : 'es'} flagged`}
+          </span>
         </div>
 
         <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-xs">

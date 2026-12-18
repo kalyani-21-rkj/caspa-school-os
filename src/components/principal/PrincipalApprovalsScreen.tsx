@@ -203,7 +203,7 @@ export const PrincipalApprovalsScreen: React.FC = () => {
         <div className="bg-emerald-50/70 p-3.5 rounded-2xl border border-emerald-200/80 shadow-2xs">
           <div className="flex items-center space-x-1.5 text-emerald-700">
             <CheckCircle2 className="w-4 h-4" />
-            <span className="text-xl font-black text-emerald-900">{4 + totalProcessedAll}</span>
+            <span className="text-xl font-black text-emerald-900">{totalProcessedAll}</span>
           </div>
           <div className="text-[11px] font-bold text-emerald-800/90 mt-1">Signed &amp; Synced</div>
         </div>
@@ -211,7 +211,9 @@ export const PrincipalApprovalsScreen: React.FC = () => {
         <div className="bg-rose-50/70 p-3.5 rounded-2xl border border-rose-200/80 shadow-2xs">
           <div className="flex items-center space-x-1.5 text-rose-600">
             <AlertTriangle className="w-4 h-4" />
-            <span className="text-xl font-black text-rose-700">1</span>
+            <span className="text-xl font-black text-rose-700">
+              {pendingApprovals.filter((a) => a.isEmergency).length}
+            </span>
           </div>
           <div className="text-[11px] font-bold text-rose-800/90 mt-1">Breached SLA</div>
         </div>

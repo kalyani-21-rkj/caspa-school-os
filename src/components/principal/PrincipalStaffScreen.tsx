@@ -24,6 +24,7 @@ import { downloadStaffLeaveReportPdf } from '../../utils/downloadHelper';
 export const PrincipalStaffScreen: React.FC = () => {
   const {
     currentUser,
+    staffMembers,
     principalStaffLeaves,
     bankHolidays,
     processPrincipalStaffLeave,
@@ -49,58 +50,44 @@ export const PrincipalStaffScreen: React.FC = () => {
 
   const pendingLeaves = principalStaffLeaves.filter((l) => l.status === 'PENDING');
 
-  const staffDirectoryList = [
-    {
-      id: 'stf-1',
-      name: 'Mrs. Eleanor Oswald',
-      role: 'Mathematics Lead • Grade 9B Tutor',
-      status: 'Present / In Class Room 204',
-      statusType: 'present',
-      badge: 'Top Rated',
-      dept: 'TEACHING',
-      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=120&auto=format&fit=crop&q=80',
-    },
-    {
-      id: 'stf-2',
-      name: 'Mr. Charles Davis',
-      role: 'English Literature • Class Tutor',
-      status: 'On Leave (Sep 24–25)',
-      statusType: 'leave',
-      badge: null,
-      dept: 'TEACHING',
-      avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=120&auto=format&fit=crop&q=80',
-    },
-    {
-      id: 'stf-3',
-      name: 'Ms. Rachel Higgins',
-      role: 'Natural Sciences Dept • Physics',
-      status: 'Present (Prep Period)',
-      statusType: 'present',
-      badge: null,
-      dept: 'TEACHING',
-      avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120&auto=format&fit=crop&q=80',
-    },
-    {
-      id: 'stf-4',
-      name: 'Officer Davis',
-      role: 'Campus Safety & Transport Lead',
-      status: 'Present / Perimeter Check',
-      statusType: 'present',
-      badge: 'Security Lead',
-      dept: 'NON_TEACHING',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120&auto=format&fit=crop&q=80',
-    },
-    {
-      id: 'stf-5',
-      name: 'Dr. Robert Vance',
-      role: 'Campus Health & Clinic Officer',
-      status: 'Present / Health Bay 01',
-      statusType: 'present',
-      badge: null,
-      dept: 'NON_TEACHING',
-      avatar: 'https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=120&auto=format&fit=crop&q=80',
-    },
-  ];
+  const isTeachingDept = (dept: string) =>
+    ['Mathematics', 'Science', 'Humanities', 'Language', 'Sports'].includes(dept);
+
+  const totalStaffCount = staffMembers.length;
+  const activeStaffCount = staffMembers.filter((s) => s.status === 'ACTIVE').length;
+  const onLeaveStaffCount = staffMembers.filter((s) => s.status === 'ON_LEAVE').length;
+  const dutyRate =
+    totalStaffCount > 0 ? ((activeStaffCount / totalStaffCount) * 100).toFixed(1) : '0.0';
+
+  const teachingStaffCount = staffMembers.filter((s) => isTeachingDept(s.department)).length;
+  const nonTeachingStaffCount = totalStaffCount - teachingStaffCount;
+
+  const ratedStaff = staffMembers.filter((s) => typeof s.evaluationScore === 'number');
+  const avgEvaluationScore =
+    ratedStaff.length > 0
+      ? (ratedStaff.reduce((sum, s) => sum + (s.evaluationScore ?? 0), 0) / ratedStaff.length).toFixed(1)
+      : '0.0';
+
+  const topCommendedStaff = [...staffMembers]
+    .sort((a, b) => (b.evaluationScore ?? 0) - (a.evaluationScore ?? 0))
+    .slice(0, 3);
+
+  const staffDirectoryList = staffMembers.map((s) => ({
+    id: s.id,
+    name: s.fullName,
+    role: `${s.designation} • ${s.department}`,
+    status:
+      s.liveStatusText ||
+      (s.status === 'ON_LEAVE'
+        ? 'On Leave'
+        : `Present / ${s.roomLocation || 'On Campus'}`),
+    statusType: s.status === 'ON_LEAVE' ? 'leave' : 'present',
+    badge: s.badge || null,
+    dept: isTeachingDept(s.department) ? 'TEACHING' : 'NON_TEACHING',
+    avatar:
+      s.avatarUrl ||
+      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=120&auto=format&fit=crop&q=80',
+  }));
 
   const filteredStaff = staffDirectoryList.filter((s) => {
     const matchesFilter =
@@ -139,7 +126,7 @@ export const PrincipalStaffScreen: React.FC = () => {
               <span>Total Staff</span>
               <Users className="w-3.5 h-3.5" />
             </div>
-            <div className="text-2xl font-black text-[#0E2C48] mt-1">96</div>
+            <div className="text-2xl font-black text-[#0E2C48] mt-1">{totalStaffCount}</div>
           </div>
 
           <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs">
@@ -148,9 +135,9 @@ export const PrincipalStaffScreen: React.FC = () => {
               <span className="w-2 h-2 rounded-full bg-teal"></span>
             </div>
             <div className="flex items-baseline space-x-1.5 mt-1">
-              <span className="text-2xl font-black text-[#0E2C48]">91</span>
+              <span className="text-2xl font-black text-[#0E2C48]">{activeStaffCount}</span>
               <span className="text-[10px] font-bold text-teal bg-teal/10 px-1.5 py-0.2 rounded">
-                94.8% rate
+                {dutyRate}% rate
               </span>
             </div>
           </div>
@@ -160,12 +147,12 @@ export const PrincipalStaffScreen: React.FC = () => {
               <span>On Leave</span>
               <Clock className="w-3.5 h-3.5 text-amber-500" />
             </div>
-            <div className="text-2xl font-black text-amber-600 mt-1">5</div>
+            <div className="text-2xl font-black text-amber-600 mt-1">{onLeaveStaffCount}</div>
           </div>
         </div>
       </div>
 
-      {/* Filter Tabs (All Departments, Teaching Staff (64), Non-Teaching (32)) */}
+      {/* Filter Tabs */}
       <div className="flex space-x-2 overflow-x-auto scrollbar-none">
         <button
           onClick={() => setActiveFilter('ALL')}
@@ -175,7 +162,7 @@ export const PrincipalStaffScreen: React.FC = () => {
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          All Departments
+          All Departments ({totalStaffCount})
         </button>
         <button
           onClick={() => setActiveFilter('TEACHING')}
@@ -185,7 +172,7 @@ export const PrincipalStaffScreen: React.FC = () => {
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          Teaching Staff (64)
+          Teaching Staff ({teachingStaffCount})
         </button>
         <button
           onClick={() => setActiveFilter('NON_TEACHING')}
@@ -195,11 +182,11 @@ export const PrincipalStaffScreen: React.FC = () => {
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          Non-Teaching (32)
+          Non-Teaching ({nonTeachingStaffCount})
         </button>
       </div>
 
-      {/* Faculty Evaluation Overview Card (Matching image_b0cd8d0f.png) */}
+      {/* Faculty Evaluation Overview Card */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center space-x-3">
@@ -212,7 +199,7 @@ export const PrincipalStaffScreen: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center space-x-1 bg-purple-50 px-2.5 py-1 rounded-full text-purple-700 font-black text-sm">
-            <span>4.7</span>
+            <span>{avgEvaluationScore}</span>
             <span className="text-[10px] text-purple-400">/ 5.0</span>
             <Star className="w-3.5 h-3.5 fill-purple-600 text-purple-600 ml-0.5" />
           </div>
@@ -221,48 +208,30 @@ export const PrincipalStaffScreen: React.FC = () => {
         <div className="border-t border-slate-100 pt-3">
           <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2.5">
             <span>Top Commended Faculty</span>
-            <span className="text-teal font-extrabold lowercase">98th pctl</span>
+            <span className="text-teal font-extrabold lowercase">{ratedStaff.length} evaluated</span>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            <div
-              onClick={() => setSelectedStaffId('stf-1')}
-              className="p-2.5 rounded-xl border border-slate-100 bg-slate-50 hover:bg-white hover:border-teal/50 hover:shadow-xs text-center flex flex-col items-center cursor-pointer transition group"
-            >
-              <img
-                src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=100&auto=format&fit=crop&q=80"
-                alt="Mrs. Oswald"
-                className="w-10 h-10 rounded-full object-cover border-2 border-purple-200 group-hover:border-teal mb-1 transition"
-              />
-              <div className="font-bold text-xs text-[#0E2C48] truncate w-full group-hover:text-teal">Mrs. Oswald</div>
-              <div className="text-[10px] text-slate-400 truncate w-full">Math Lead</div>
-            </div>
-
-            <div
-              onClick={() => setSelectedStaffId('stf-2')}
-              className="p-2.5 rounded-xl border border-slate-100 bg-slate-50 hover:bg-white hover:border-teal/50 hover:shadow-xs text-center flex flex-col items-center cursor-pointer transition group"
-            >
-              <img
-                src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&auto=format&fit=crop&q=80"
-                alt="Mr. Davis"
-                className="w-10 h-10 rounded-full object-cover border-2 border-teal/40 group-hover:border-teal mb-1 transition"
-              />
-              <div className="font-bold text-xs text-[#0E2C48] truncate w-full group-hover:text-teal">Mr. Davis</div>
-              <div className="text-[10px] text-slate-400 truncate w-full">English Lit</div>
-            </div>
-
-            <div
-              onClick={() => setSelectedStaffId('stf-3')}
-              className="p-2.5 rounded-xl border border-slate-100 bg-slate-50 hover:bg-white hover:border-teal/50 hover:shadow-xs text-center flex flex-col items-center cursor-pointer transition group"
-            >
-              <img
-                src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&auto=format&fit=crop&q=80"
-                alt="Ms. Higgins"
-                className="w-10 h-10 rounded-full object-cover border-2 border-sky-200 group-hover:border-teal mb-1 transition"
-              />
-              <div className="font-bold text-xs text-[#0E2C48] truncate w-full group-hover:text-teal">Ms. Higgins</div>
-              <div className="text-[10px] text-slate-400 truncate w-full">Sciences</div>
-            </div>
+            {topCommendedStaff.map((staff) => (
+              <div
+                key={staff.id}
+                onClick={() => setSelectedStaffId(staff.id)}
+                className="p-2.5 rounded-xl border border-slate-100 bg-slate-50 hover:bg-white hover:border-teal/50 hover:shadow-xs text-center flex flex-col items-center cursor-pointer transition group"
+              >
+                <img
+                  src={
+                    staff.avatarUrl ||
+                    'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=100&auto=format&fit=crop&q=80'
+                  }
+                  alt={staff.fullName}
+                  className="w-10 h-10 rounded-full object-cover border-2 border-purple-200 group-hover:border-teal mb-1 transition"
+                />
+                <div className="font-bold text-xs text-[#0E2C48] truncate w-full group-hover:text-teal">
+                  {staff.fullName}
+                </div>
+                <div className="text-[10px] text-slate-400 truncate w-full">{staff.department}</div>
+              </div>
+            ))}
           </div>
         </div>
       </div>

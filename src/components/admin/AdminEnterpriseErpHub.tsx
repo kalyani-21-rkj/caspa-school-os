@@ -311,11 +311,35 @@ export const AdminEnterpriseErpHub: React.FC = () => {
           {/* Funnel KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {[
-              { label: '1. Enquiries', val: '342', sub: '+14% YoY' },
-              { label: '2. Counselling', val: '184', sub: 'Scheduled' },
-              { label: '3. Entrance Tests', val: '92', sub: 'Cleared' },
-              { label: '4. Interviews', val: `${admissionLeads.filter((l) => l.stage === 'Interview').length + 33}`, sub: 'With Principal' },
-              { label: '5. Confirmed', val: `${24 + admissionLeads.filter((l) => l.stage === 'Confirmed').length}`, sub: '18.3% Conversion' },
+              { label: '1. Total Leads', val: `${admissionLeads.length}`, sub: 'Active pipeline' },
+              {
+                label: '2. Counselling & Docs',
+                val: `${admissionLeads.filter((l) => l.stage === 'Counselling' || l.stage === 'Doc Verification' || l.stage === 'Enquiry' || l.stage === 'Application').length}`,
+                sub: 'In review',
+              },
+              {
+                label: '3. Tests & Selected',
+                val: `${admissionLeads.filter((l) => l.stage === 'Entrance Test' || l.stage === 'Selected').length}`,
+                sub: 'Merit evaluated',
+              },
+              {
+                label: '4. Interviews',
+                val: `${admissionLeads.filter((l) => l.stage === 'Interview').length}`,
+                sub: 'With Principal',
+              },
+              {
+                label: '5. Confirmed',
+                val: `${admissionLeads.filter((l) => l.stage === 'Confirmed').length}`,
+                sub: `${
+                  admissionLeads.length > 0
+                    ? Math.round(
+                        (admissionLeads.filter((l) => l.stage === 'Confirmed').length /
+                          admissionLeads.length) *
+                          100
+                      )
+                    : 0
+                }% Conversion`,
+              },
             ].map((k) => (
               <div key={k.label} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
                 <span className="text-[10px] font-bold uppercase text-slate-400">{k.label}</span>

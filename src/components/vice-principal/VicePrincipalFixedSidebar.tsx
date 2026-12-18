@@ -27,15 +27,16 @@ export const VicePrincipalFixedSidebar: React.FC<VicePrincipalFixedSidebarProps>
   currentTab,
   onSelectTab,
 }) => {
-  const { logout, currentUser, vpLessonPlans, vpConflicts } = useApp();
+  const { logout, currentUser, vpTeachers, vpLessonPlans, vpConflicts } = useApp();
 
   const pendingPlansCount = vpLessonPlans.filter(p => p.status === 'SUBMITTED' || p.status === 'NEEDS_REVISION').length;
   const activeConflictsCount = vpConflicts.filter(c => c.status === 'ACTIVE').length;
+  const presentTeachersCount = vpTeachers.filter(t => t.statusText === 'Present').length;
 
   const navItems = [
     { id: 'dashboard', label: 'Command Center', icon: LayoutDashboard, badge: null },
     { id: 'academics', label: 'Academic Performance', icon: GraduationCap, badge: null },
-    { id: 'teachers', label: 'Faculty Hub', icon: Users, badge: '48 Active' },
+    { id: 'teachers', label: 'Faculty Hub', icon: Users, badge: `${presentTeachersCount}/${vpTeachers.length} Active` },
     { id: 'timetable', label: 'Timetable & Operations', icon: Calendar, badge: activeConflictsCount > 0 ? `${activeConflictsCount} Alert` : null, badgeColor: 'bg-rose-500 text-white' },
     { id: 'lesson-plans', label: 'Lesson Plans', icon: BookOpen, badge: pendingPlansCount > 0 ? `${pendingPlansCount} Pending` : null, badgeColor: 'bg-amber-500 text-white' },
     { id: 'examinations', label: 'Examinations', icon: ClipboardCheck, badge: 'AY 2026' },

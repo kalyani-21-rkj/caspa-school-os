@@ -31,11 +31,19 @@ interface PrincipalDashboardScreenProps {
 export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> = ({ onNavigate }) => {
   const {
     currentUser,
+    students,
+    teacherStudents,
+    staffMembers,
+    feeInvoices,
+    admissionLeads,
+    safetyIncidents,
+    principalSafeguardingCases,
+    principalExecutiveApprovals,
+    principalStaffLeaves,
     principalAgenda,
     principalCriticalAlerts,
     dispatchCriticalAlert,
     showToast,
-    triggerEmergencyProtocol,
   } = useApp();
 
   const [isAnnounceModalOpen, setIsAnnounceModalOpen] = useState(false);
@@ -45,6 +53,52 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
   const activeCriticalAlerts = principalCriticalAlerts.filter((a) => a.status === 'ACTIVE');
+  const openSafeguardingCount = principalSafeguardingCases.filter((c) => c.currentStep < 4).length;
+  const openSafetyIncidentsCount = safetyIncidents.filter(
+    (s) => s.status !== 'RESOLVED' && s.status !== 'CLOSED'
+  ).length;
+  const totalActiveSafetyAlerts = activeCriticalAlerts.length + openSafetyIncidentsCount;
+
+  const totalStudents = students.length;
+  const activeStudentsCount = students.filter((s) => s.status === 'ACTIVE').length;
+  const uniqueGradesCount = new Set(students.map((s) => s.grade)).size;
+
+  const totalStaff = staffMembers.length;
+  const activeStaffCount = staffMembers.filter((s) => s.status === 'ACTIVE').length;
+  const onLeaveStaffCount = staffMembers.filter((s) => s.status === 'ON_LEAVE').length;
+
+  const attendanceTotal = teacherStudents.length || totalStudents;
+  const presentCount = teacherStudents.filter((s) => s.attendanceStatus === 'PRESENT').length;
+  const lateCount = teacherStudents.filter((s) => s.attendanceStatus === 'LATE').length;
+  const absentCount = teacherStudents.filter((s) => s.attendanceStatus === 'ABSENT').length;
+  const attendedToday = teacherStudents.length > 0 ? presentCount + lateCount : activeStudentsCount;
+  const attendanceRate =
+    attendanceTotal > 0 ? ((attendedToday / attendanceTotal) * 100).toFixed(1) : '0.0';
+
+  const totalFeeCollected = feeInvoices.reduce((sum, inv) => sum + inv.paidAmount, 0);
+  const totalFeeDue = feeInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
+  const feeRate = totalFeeDue > 0 ? ((totalFeeCollected / totalFeeDue) * 100).toFixed(1) : '0.0';
+
+  const totalLeads = admissionLeads.length;
+  const activePipelineLeads = admissionLeads.filter(
+    (l) => l.stage === 'Counselling' || l.stage === 'Doc Verification' || l.stage === 'Interview'
+  ).length;
+  const confirmedLeads = admissionLeads.filter(
+    (l) => l.stage === 'Selected' || l.stage === 'Confirmed'
+  ).length;
+  const conversionRate = totalLeads > 0 ? ((confirmedLeads / totalLeads) * 100).toFixed(1) : '0.0';
+
+  const scoredStudents = teacherStudents.filter((s) => s.unitTestScore !== null);
+  const passedCount = scoredStudents.filter((s) => (s.unitTestScore ?? 0) >= 60).length;
+  const passRate = scoredStudents.length > 0 ? ((passedCount / scoredStudents.length) * 100).toFixed(1) : '0.0';
+  const avgUnitScore =
+    scoredStudents.length > 0
+      ? (scoredStudents.reduce((sum, s) => sum + (s.unitTestScore ?? 0), 0) / scoredStudents.length).toFixed(1)
+      : '0.0';
+
+  const pendingApprovalsCount =
+    principalExecutiveApprovals.filter((a) => a.status === 'PENDING').length +
+    principalStaffLeaves.filter((l) => l.status === 'PENDING').length;
 
   const handleAnnounceSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -162,10 +216,12 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
               <span className="text-[10px] font-extrabold uppercase tracking-wider">Students</span>
               <Users className="w-4 h-4 text-slate-500" />
             </div>
-            <div className="text-xl sm:text-2xl font-mono font-extrabold text-navy mt-1">1,240</div>
-            <span className="text-[10px] font-bold text-emerald-600 flex items-center space-x-0.5 mt-0.5">
+            <div className="text-xl sm:text-2xl font-mono font-extrabold text-navy mt-1">
+              {totalStudents}
+            </div>
+            <span className="text-[10px] font-bold text-emerald-600 flex items-center space-x-1 mt-0.5">
               <span>↗</span>
-              <span>+8.2% vs last term</span>
+              <span>{activeStudentsCount} active • {uniqueGradesCount} grades</span>
             </span>
           </div>
 
@@ -175,13 +231,15 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
             className="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-xs hover:border-teal cursor-pointer transition"
           >
             <div className="flex items-center justify-between text-slate-400">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">Staff</span>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider">Faculty &amp; Staff</span>
               <Briefcase className="w-4 h-4 text-slate-500" />
             </div>
-            <div className="text-xl sm:text-2xl font-mono font-extrabold text-navy mt-1">96</div>
+            <div className="text-xl sm:text-2xl font-mono font-extrabold text-navy mt-1">
+              {totalStaff}
+            </div>
             <span className="text-[10px] text-slate-500 flex items-center space-x-1 mt-0.5">
               <span className="w-1.5 h-1.5 rounded-full bg-teal"></span>
-              <span>4 on active duty lead</span>
+              <span>{activeStaffCount} on duty • {onLeaveStaffCount} on leave</span>
             </span>
           </div>
 
@@ -194,10 +252,11 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
               <span className="text-[10px] font-extrabold uppercase tracking-wider">Attendance</span>
               <CheckSquare className="w-4 h-4 text-emerald-600" />
             </div>
-            <div className="text-xl sm:text-2xl font-mono font-extrabold text-emerald-600 mt-1">91%</div>
-            <span className="text-[10px] font-semibold text-amber-600 flex items-center space-x-0.5 mt-0.5">
-              <span>↘</span>
-              <span>1.4% vs yesterday</span>
+            <div className="text-xl sm:text-2xl font-mono font-extrabold text-emerald-600 mt-1">
+              {attendanceRate}%
+            </div>
+            <span className="text-[10px] font-semibold text-slate-600 flex items-center space-x-1 mt-0.5">
+              <span>{attendedToday} present • {absentCount} absent</span>
             </span>
           </div>
 
@@ -210,10 +269,14 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
               <span className="text-[10px] font-extrabold uppercase tracking-wider">Fee Collection</span>
               <CreditCard className="w-4 h-4 text-teal" />
             </div>
-            <div className="text-xl sm:text-2xl font-mono font-extrabold text-navy mt-1">87%</div>
+            <div className="text-xl sm:text-2xl font-mono font-extrabold text-navy mt-1">
+              {feeRate}%
+            </div>
             <span className="text-[10px] text-slate-500 flex items-center space-x-1 mt-0.5">
               <span>💳</span>
-              <span className="font-semibold text-slate-700">₹18.2L MTD Total</span>
+              <span className="font-semibold text-slate-700">
+                ${totalFeeCollected.toLocaleString()} / ${totalFeeDue.toLocaleString()}
+              </span>
             </span>
           </div>
 
@@ -223,13 +286,15 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
             className="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-xs hover:border-teal cursor-pointer transition"
           >
             <div className="flex items-center justify-between text-slate-400">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider">Admissions MTD</span>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider">Admissions Pipeline</span>
               <Target className="w-4 h-4 text-indigo-500" />
             </div>
-            <div className="text-xl sm:text-2xl font-mono font-extrabold text-navy mt-1">34</div>
+            <div className="text-xl sm:text-2xl font-mono font-extrabold text-navy mt-1">
+              {totalLeads}
+            </div>
             <span className="text-[10px] text-slate-500 flex items-center space-x-1 mt-0.5">
               <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-              <span>18 in counselling</span>
+              <span>{activePipelineLeads} in review • {confirmedLeads} selected</span>
             </span>
           </div>
 
@@ -240,12 +305,14 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
           >
             <div className="flex items-center justify-between text-slate-400">
               <span className="text-[10px] font-extrabold uppercase tracking-wider">Safety Alerts</span>
-              <Bell className="w-4 h-4 text-rose-500" />
+              <Bell className={`w-4 h-4 ${totalActiveSafetyAlerts > 0 ? 'text-rose-500' : 'text-emerald-600'}`} />
             </div>
-            <div className="text-xl sm:text-2xl font-mono font-extrabold text-rose-600 mt-1">2</div>
-            <span className="text-[10px] font-bold text-rose-500 flex items-center space-x-1 mt-0.5">
-              <span>⚠️</span>
-              <span>Action required</span>
+            <div className={`text-xl sm:text-2xl font-mono font-extrabold mt-1 ${totalActiveSafetyAlerts > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+              {totalActiveSafetyAlerts}
+            </div>
+            <span className={`text-[10px] font-bold flex items-center space-x-1 mt-0.5 ${totalActiveSafetyAlerts > 0 ? 'text-rose-500' : 'text-emerald-600'}`}>
+              <span>{totalActiveSafetyAlerts > 0 ? '⚠️' : '✓'}</span>
+              <span>{openSafeguardingCount} safeguarding {openSafeguardingCount === 1 ? 'case' : 'cases'} open</span>
             </span>
           </div>
         </div>
@@ -276,7 +343,9 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
             <div className="w-10 h-10 rounded-full bg-teal/15 text-teal flex items-center justify-center mb-1 group-hover:scale-110 transition">
               <CheckSquare className="w-5 h-5" />
             </div>
-            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-teal"></span>
+            {pendingApprovalsCount > 0 && (
+              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-teal"></span>
+            )}
             <span className="text-[11px] font-bold text-navy">Approval</span>
           </button>
 
@@ -323,7 +392,7 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
             <h3 className="font-extrabold text-navy text-sm">Today's Agenda</h3>
           </div>
           <span className="text-[11px] font-bold bg-sky-50 text-sky-800 px-2.5 py-0.5 rounded-full border border-sky-200">
-            4 Events
+            {principalAgenda.length} Events
           </span>
         </div>
 
@@ -376,7 +445,7 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase font-bold text-slate-400">ATTENDANCE</span>
-              <span className="font-mono font-extrabold text-navy text-sm">91%</span>
+              <span className="font-mono font-extrabold text-navy text-sm">{attendanceRate}%</span>
             </div>
             {/* Smooth SVG Trend Curve */}
             <div className="my-2">
@@ -389,14 +458,16 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
                 <circle cx="95" cy="8" r="3" className="fill-teal" />
               </svg>
             </div>
-            <span className="text-[10px] text-slate-500 font-medium">95% Target benchmark</span>
+            <span className="text-[10px] text-slate-500 font-medium">
+              {attendedToday} of {attendanceTotal} scholars present
+            </span>
           </div>
 
           {/* Card 2: Pass Rate */}
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase font-bold text-slate-400">PASS RATE</span>
-              <span className="font-mono font-extrabold text-navy text-sm">88%</span>
+              <span className="font-mono font-extrabold text-navy text-sm">{passRate}%</span>
             </div>
             <div className="my-2">
               <svg className="w-full h-8 stroke-[#0E2C48] fill-none" viewBox="0 0 100 30">
@@ -408,14 +479,18 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
                 <circle cx="95" cy="10" r="3" className="fill-navy" />
               </svg>
             </div>
-            <span className="text-[10px] text-emerald-600 font-semibold">+4% from midterms</span>
+            <span className="text-[10px] text-emerald-600 font-semibold">
+              Avg score: {avgUnitScore}% ({scoredStudents.length} graded)
+            </span>
           </div>
 
           {/* Card 3: Fee Velocity */}
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase font-bold text-slate-400">FEE VELOCITY</span>
-              <span className="font-mono font-extrabold text-navy text-sm">₹18.2L</span>
+              <span className="font-mono font-extrabold text-navy text-sm">
+                ${totalFeeCollected.toLocaleString()}
+              </span>
             </div>
             <div className="my-2">
               <svg className="w-full h-8 stroke-cyan-600 fill-none" viewBox="0 0 100 30">
@@ -427,14 +502,16 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
                 <circle cx="95" cy="6" r="3" className="fill-cyan-600" />
               </svg>
             </div>
-            <span className="text-[10px] text-slate-500 font-medium">87% of monthly quota</span>
+            <span className="text-[10px] text-slate-500 font-medium">
+              {feeRate}% of ${totalFeeDue.toLocaleString()} invoiced
+            </span>
           </div>
 
           {/* Card 4: Conversion */}
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase font-bold text-slate-400">CONVERSION</span>
-              <span className="font-mono font-extrabold text-navy text-sm">18.3%</span>
+              <span className="font-mono font-extrabold text-navy text-sm">{conversionRate}%</span>
             </div>
             <div className="my-2">
               <svg className="w-full h-8 stroke-purple-600 fill-none" viewBox="0 0 100 30">
@@ -446,7 +523,9 @@ export const PrincipalDashboardScreen: React.FC<PrincipalDashboardScreenProps> =
                 <circle cx="95" cy="12" r="3" className="fill-purple-600" />
               </svg>
             </div>
-            <span className="text-[10px] text-slate-500 font-medium">34 of 186 enrolled</span>
+            <span className="text-[10px] text-slate-500 font-medium">
+              {confirmedLeads} of {totalLeads} leads • {totalStudents} enrolled
+            </span>
           </div>
         </div>
       </div>

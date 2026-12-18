@@ -26,7 +26,7 @@ export const PrincipalMobileFooterNav: React.FC = () => {
   const navItems = [
     { id: 'home', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'academics', label: 'Academics', icon: GraduationCap },
-    { id: 'approvals', label: 'Approvals', icon: FileCheck, badge: `${pendingApprovalsCount || 5}` },
+    { id: 'approvals', label: 'Approvals', icon: FileCheck, badge: pendingApprovalsCount > 0 ? `${pendingApprovalsCount}` : undefined },
     { id: 'safety', label: 'Safety', icon: ShieldAlert, alertDot: activeAlerts > 0 },
     { id: 'staff', label: 'Staff', icon: Users },
     { id: 'finance', label: 'Finance', icon: CreditCard },
